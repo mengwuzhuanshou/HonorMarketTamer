@@ -4,6 +4,7 @@ import com.tamer.honormarket.hooks.ActivityBlocker;
 import com.tamer.honormarket.hooks.ConfigRelay;
 import com.tamer.honormarket.hooks.DialogBlocker;
 import com.tamer.honormarket.hooks.HealthSensorGate;
+import com.tamer.honormarket.hooks.FingerprintVibration;
 import com.tamer.honormarket.hooks.MineSectionBlocker;
 import com.tamer.honormarket.hooks.PushBlocker;
 import com.tamer.honormarket.hooks.RecommendFeedBlocker;
@@ -33,6 +34,24 @@ public class MainHook implements IXposedHookLoadPackage {
         // 自证日志：直接进系统 logcat，不依赖 LSPosed 日志页
         android.util.Log.i("HonorMarketTamer", "handleLoadPackage: " + lpp.packageName
                 + " process=" + lpp.processName + " pid=" + android.os.Process.myPid());
+
+        // ---- SystemUI 指纹解锁震动（作用域 com.android.systemui，独立于总开关）----
+        // 手机锁屏/指纹宿主进程。挂 KeyguardUpdateMonitor#onFingerprintAuthenticated
+        // 成功路径触发短震动。SystemUI 非 system_server，不需 lsp_fix 系统注入。
+        if (TamerConfig.SYSTEMUI_PKG.equals(lpp.packageName)) {
+            XSharedPreferences fxsp = TamerConfig.safeXsp();
+            TamerConfig fcfg = TamerConfig.loadForHook(fxsp);
+            boolean fpVib = fcfg.get(TamerConfig.KEY_FP_VIBRATE, true);
+            XposedBridge.log("[HonorMarketTamer] SystemUI scope: fingerprint_vibrate=" + fpVib
+                    + " confSrc=" + TamerConfig.LAST_CONF_SRC);
+            if (fpVib) {
+                final ClassLoader scl = lpp.classLoader;
+                safe("FingerprintVibration", new Thunk() {
+                    public void run() { FingerprintVibration.install(scl); }
+                });
+            }
+            return;
+        }
 
         // ---- 健康类应用传感器闸门（默认关；health_packages 列表）----
         // 在目标健康进程内收 SensorManager 注册口：熄屏拒注册/注销已注册会话，

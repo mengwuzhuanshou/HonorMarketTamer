@@ -127,6 +127,12 @@ public class SettingsActivity extends Activity {
                         + "桌面步数卡片数据不丢（传感器中枢硬件继续累计），熄屏锻炼会停采。"
                         + "作用对象：com.hihonor.health；改动后需强制停止运动健康");
 
+        // ===== SystemUI 指纹解锁震动（默认开；需勾选“System UI”作用域）=====
+        section("指纹解锁震动反馈（默认开）", "Fingerprint-unlock haptic (on by default)");
+        addSwitch(TamerConfig.KEY_FP_VIBRATE, "指纹解锁成功时短震动", "Vibrate on fingerprint unlock",
+                "锁屏指纹认证成功后触发一次约 20ms 短震动。"
+                        + "作用域：com.android.systemui（System UI）；开启后需在 LSPosed 中为本模块勾选“System UI”作用域并重启 SystemUI（或重启手机）生效。");
+
         // ===== 手动同步（与拨开关同链路，显式"立即再投一次"）=====
         // 主链路 = 后台组件启动：拨开关已自动带 conf+gen 后台拉起市场、钩子写
         // host-conf、REORDER_TO_FRONT 留本设置页在前台。本按钮 = 同链路再触发一次，
@@ -156,8 +162,9 @@ public class SettingsActivity extends Activity {
                 + "配置文件：/data/data/" + TamerConfig.MODULE_PKG
                 + "/shared_prefs/" + TamerConfig.PREFS_NAME + ".xml\n"
                 + "若开关不生效：1) LSPosed 中启用本模块并勾选作用域“荣耀应用市场”"
-                + "（健康应用传感器闸门需同时勾选“运动健康”作用域）；"
-                + "2) 强制停止对应应用后重新打开。\n"
+                + "（健康应用传感器闸门需同时勾选“运动健康”作用域；"
+                + "指纹解锁震动需同时勾选“System UI”作用域）；"
+                + "2) 强制停止对应应用后重新打开（System UI 需重启手机/强制停止 System UI）。\n"
                 + "If switches don't take effect: enable the module in LSPosed, "
                 + "select the \"Honor Market\" scope (and the \"Honor Health\" scope "
                 + "for the sensor gate), then force-stop and reopen the app.");

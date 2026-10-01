@@ -62,8 +62,8 @@ APP_SRC = os.path.join(PROJ, "app", "src", "main", "java")
 ASSETS = os.path.join(PROJ, "app", "src", "main", "assets")
 
 PKG = "com.tamer.honormarket"
-VERSION_NAME = "1.4.7"
-VERSION_CODE = 38
+VERSION_NAME = "1.4.9"
+VERSION_CODE = 40
 
 # 应用图标：中性购物袋图标（tools/icon/ic_launcher.png，无品牌素材）
 ICON_PNG = os.path.join(PROJ, "tools", "icon", "ic_launcher.png")
@@ -166,9 +166,14 @@ def main():
              u"\u4fdd\u7559\u641c\u7d22\u4e0e\u66f4\u65b0\uff0c\u5176\u4f59"
              u"\u529f\u80fd\u53ef\u5c4f\u853d"),
             ("xposedminversion", ("int", 93)),
-            # 双作用域：市场（主）+ 运动健康（传感器闸门，默认关）。逗号分隔，
-            # LSPosed 会据此渲染两个可勾选的作用域条目。
-            ("xposedscope", "com.hihonor.appmarket,com.hihonor.health"),
+            # 三作用域：市场（主）+ 运动健康（传感器闸门，默认关）+ System UI
+            # （指纹解锁震动，默认开）。
+            # LSPosed ModuleUtil#getScopeList 只在 getInt("xposedscope")!=0 时读
+            # @array 资源，否则走 getString("xposedscope").split(";")。极简 arsc 里
+            # 没有 array 资源，所以必须走字符串分支，分隔符只能是分号：写逗号会让整串
+            # 被当成一个不存在的包名，推荐作用域一条都不显示。
+            ("xposedscope",
+             "com.hihonor.appmarket;com.hihonor.health;com.android.systemui"),
         ],
         allow_backup=False,
         # 图标引用 @drawable/ic_launcher = 0x7f020000（见 arsc_builder）

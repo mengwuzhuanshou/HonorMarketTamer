@@ -23,6 +23,9 @@ public final class TamerConfig {
     public static final String HEALTH_PKG = "com.hihonor.health";
     /** health_packages 未配置时的兜底包名列表（逗号分隔） */
     public static final String DEFAULT_HEALTH_PACKAGES = "com.hihonor.health";
+    /** 手机 SystemUI（锁屏/指纹解锁宿主进程，指纹震动作用域）。
+     *  普通 app 进程，不依赖 lsp_fix 系统框架注入。 */
+    public static final String SYSTEMUI_PKG = "com.android.systemui";
     /** 自管配置文件（POSIX 644，Hook 端兜底读取） */
     public static final String CONF_NAME = "tamer_config.conf";
     /** 宿主侧 conf（无 root 主链路，LineTamer v1.6.1 模式）：写在目标应用自己
@@ -121,6 +124,9 @@ public final class TamerConfig {
     public static final String KEY_HEALTH_GATE     = "health_sensor_gate"; // 传感器闸门：熄屏拒注册/注销，亮屏重放
     public static final String KEY_HEALTH_PACKAGES = "health_packages";    // 闸门作用包名（逗号分隔，字符串键）
 
+    // ===== SystemUI 指纹解锁震动（默认开；作用域 com.android.systemui）=====
+    public static final String KEY_FP_VIBRATE = "fingerprint_vibrate";
+
     /** 全部开关键（设置页序列化用）——Tab 类仅保留 应用/抢鲜/游戏 */
     public static final String[] ALL_KEYS = {
         KEY_MASTER, KEY_SPLASH_AD, KEY_OP_DIALOG, KEY_OP_FLOAT, KEY_WIDGET_TIP,
@@ -130,7 +136,7 @@ public final class TamerConfig {
         KEY_MINE_SIGNIN, KEY_MINE_SAFETY, KEY_MINE_CLEAN, KEY_MINE_SERVICES,
         KEY_MINE_SLIDE, KEY_MINE_FEED, KEY_SEARCH_FEED, KEY_UPDATE_FEED,
         KEY_DETAIL_REC, KEY_SEARCH_AD_BOOTH, KEY_SEARCH_MUST,
-        KEY_HEALTH_GATE,
+        KEY_HEALTH_GATE, KEY_FP_VIBRATE,
     };
 
     /** 各页面开关对应的 Activity 类名列表 */
@@ -380,6 +386,7 @@ public final class TamerConfig {
             case KEY_DETAIL_REC:
             case KEY_SEARCH_AD_BOOTH:
             case KEY_SEARCH_MUST:
+            case KEY_FP_VIBRATE:
                 return true;
             default:
                 return false;

@@ -232,3 +232,20 @@ SP 重定向到 apexdata（**路径重定向、非 bind mount**），叶子文�
   `Context.registerReceiver` 写成返回 `void`，真实框架返回 `Intent`，导致健康闸门在
   DaemonService 注册亮/灭屏接收器时 `NoSuchMethodError`、每 5s 重试刷屏。已对齐共享桩改回
   `Intent`（详见共享引擎踩坑文档 #20）。
+
+## 17. `xposedscope` 分隔符只能是分号 / `xposedscope` meta-data must be `;`-joined
+
+LSPosed `ModuleUtil#getScopeList` 只有两支：`getInt("xposedscope") != 0` 才去读 `@array`
+资源，否则 `getString("xposedscope").split(";")`。本模块的手写极简 arsc 里没有 array 类型
+资源（把 meta-data 指向不存在的数组 id 只会更糟），所以必然走字符串分支。此前用逗号拼接包名，
+整串被当成**一个不存在的包名** -> 模块详情页「推荐应用」一条都不显示；而钩子按
+`lpp.packageName` 自己匹配，功能完全正常，因此极易误判成"用户没勾对作用域"。正确写法：
+`com.hihonor.appmarket;com.hihonor.health;com.android.systemui`。
+
+LSPosed's `ModuleUtil#getScopeList` has exactly two branches: it reads an `@array` resource
+only when `getInt("xposedscope") != 0`, otherwise it does `getString("xposedscope").split(";")`.
+The hand-built minimal arsc here has no array resource type (pointing the meta-data at a
+non-existent array id would be worse), so the string branch always runs. The previous
+comma-joined value parsed as **one non-existent package name**, so the module page showed zero
+"recommended apps" - while the hooks still matched on `lpp.packageName` and worked perfectly,
+which reads all too easily as "the user did not tick the right scope".
