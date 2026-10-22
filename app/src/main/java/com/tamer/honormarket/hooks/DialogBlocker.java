@@ -1,7 +1,9 @@
 package com.tamer.honormarket.hooks;
 
+import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XC_MethodHook.MethodHookParam;
 import de.robv.android.xposed.XposedBridge;
+import de.robv.android.xposed.XposedHelpers;
 
 /** 运营弹窗/悬浮窗/推广弹窗屏蔽（弹性签名版） */
 public final class DialogBlocker {
@@ -10,11 +12,24 @@ public final class DialogBlocker {
             "com.hihonor.appmarket.base.widget.card.dialog.AddWidgetDialogFragment";
     private static final String PERS_ADS_DIALOG =
             "com.hihonor.appmarket.dialog.personalizedads.PersonalizedAdsDialogFragment";
+    private static final String BASE_UIKIT_DIALOG =
+            "com.hihonor.appmarket.widgets.dialog.BaseUikitDialogFragment";
 
     public static void hook(final ClassLoader cl, final com.tamer.honormarket.TamerConfig cfg) {
         if (cfg.get(com.tamer.honormarket.TamerConfig.KEY_OP_DIALOG,
                     com.tamer.honormarket.TamerConfig.defaultValueOf(
                             com.tamer.honormarket.TamerConfig.KEY_OP_DIALOG))) {
+            // 【16.1.10.301 适配】显示入口再漂移：k0(FragmentActivity,OperationVO,Runnable)。
+            // 本版 OperationDialog 里 j0 已变成 j0(int,View)（2 参），i0 变成 0 参 getter，
+            // 只有 k0(3) 是真正的 show 入口。老 j0/i0(3) 钩子保留作老版本兼容。
+            HookUtil.tryHookFlex(cl, "com.hihonor.appmarket.operation.ui.OperationDialog",
+                    "k0", 3, new HookUtil.FlexCallback() {
+                        @Override
+                        public void fire(MethodHookParam param) {
+                            XposedBridge.log("[HonorMarketTamer] block OperationDialog.k0 (show)");
+                            param.setResult(null);
+                        }
+                    });
             // 【16.1.8.305 适配】运营弹窗显示入口从 i0 挪到 j0。
             //  - 16.1.7 及以前：i0(3参) 是弹窗内容装配/显示路径；
             //  - 16.1.8.305：i0 变成 i0(int,View)（2 参，点按上报+dismiss 路径），
@@ -69,23 +84,54 @@ public final class DialogBlocker {
                 com.tamer.honormarket.TamerConfig.defaultValueOf(
                         com.tamer.honormarket.TamerConfig.KEY_PERS_AD));
         if (widgetTip || persAd) {
-            HookUtil.tryHookFlex(cl,
-                    "com.hihonor.appmarket.widgets.dialog.BaseUikitDialogFragment",
-                    "c0", 2, new HookUtil.FlexCallback() {
+            // 老版本（≤16.1.8.305）显示入口是 c0(FragmentActivity,String) 2 参
+            HookUtil.tryHookFlex(cl, BASE_UIKIT_DIALOG, "c0", 2,
+                    new HookUtil.FlexCallback() {
                         @Override
                         public void fire(MethodHookParam param) {
-                            String cls = param.thisObject.getClass().getName();
-                            if (cls.equals(ADD_WIDGET_DIALOG)
-                                    && cfg.get(com.tamer.honormarket.TamerConfig.KEY_WIDGET_TIP, true)) {
-                                XposedBridge.log("[HonorMarketTamer] block AddWidgetDialogFragment");
-                                param.setResult(null);
-                            } else if (cls.equals(PERS_ADS_DIALOG)
-                                    && cfg.get(com.tamer.honormarket.TamerConfig.KEY_PERS_AD, true)) {
-                                XposedBridge.log("[HonorMarketTamer] block PersonalizedAdsDialogFragment");
-                                param.setResult(null);
-                            }
+                            blockWidgetOrPersAd(param, cfg);
                         }
                     });
+
+            // 【16.1.10.301 适配】本版 c0 变成 1 参（c0(FragmentActivity)），真正落点是
+            // show(FragmentManager,String) 与 e0(FragmentManager,String) 两个 2 参 final
+            // 方法：WidgetCardDialogDelegate / MainFrameFragment 都直接调 e0。
+            // 只按 thisObject 的实际类名命中这两类弹窗，不碰协议等其它 Uikit 弹窗。
+            try {
+                Class<?> baseDialog = XposedHelpers.findClass(BASE_UIKIT_DIALOG, cl);
+                XC_MethodHook showSink = new XC_MethodHook() {
+                    @Override
+                    protected void beforeHookedMethod(MethodHookParam param) {
+                        if (param.args != null && param.args.length == 2) {
+                            blockWidgetOrPersAd(param, cfg);
+                        }
+                    }
+                };
+                XposedBridge.hookAllMethods(baseDialog, "show", showSink);
+                XposedBridge.hookAllMethods(baseDialog, "e0", showSink);
+                XposedBridge.log("[HonorMarketTamer] widget/pers-ad dialog armed on "
+                        + "BaseUikitDialogFragment show/e0 (argc=2)");
+            } catch (Throwable t) {
+                XposedBridge.log("[HonorMarketTamer] widget/pers-ad dialog hook FAILED: " + t);
+            }
+        }
+    }
+
+    /** 按弹窗实例的实际类名拦截（c0/show/e0 共用） */
+    private static void blockWidgetOrPersAd(MethodHookParam param,
+            com.tamer.honormarket.TamerConfig cfg) {
+        if (param.thisObject == null) {
+            return;
+        }
+        String cls = param.thisObject.getClass().getName();
+        if (cls.equals(ADD_WIDGET_DIALOG)
+                && cfg.get(com.tamer.honormarket.TamerConfig.KEY_WIDGET_TIP, true)) {
+            XposedBridge.log("[HonorMarketTamer] block AddWidgetDialogFragment");
+            param.setResult(null);
+        } else if (cls.equals(PERS_ADS_DIALOG)
+                && cfg.get(com.tamer.honormarket.TamerConfig.KEY_PERS_AD, true)) {
+            XposedBridge.log("[HonorMarketTamer] block PersonalizedAdsDialogFragment");
+            param.setResult(null);
         }
     }
 

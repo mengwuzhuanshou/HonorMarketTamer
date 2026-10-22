@@ -81,52 +81,67 @@ settings UI carries an English subtitle.
 
 ### 权限说明 / Permissions note
 
-模块日常运行（Hook 过程）不执行任何 root 操作。仅在设置页保存开关时会尝试请求 root
-同步一份全局配置副本（绕过 LSPosed 数据目录重定向的读取限制）；拒绝该请求不影响功能，
-配置会自动落到其余副本路径。
+模块日常运行（Hook 过程）不执行任何 root 操作，配置也不依赖 root：主链路是宿主直读
+模块自己的权威 SP（LSPosed apexdata 重定向路径），Provider 与启动 Intent 投递是冗余
+通道。仅在设置页保存时会尝试用 root 同步一份全局兜底副本（供 SP 与其它通道都不可读的
+机型）；拒绝该请求不影响任何功能。
 
-The module performs no root operations while hooking. Root is only requested when
-you save switches in the settings UI, to sync a global copy of the config file
-(working around LSPosed's data-directory redirection). Denying that request does
-not break anything — the config falls back to other copies automatically.
+The module performs no root operations while hooking, and configuration does not
+require root: the main channel lets the host read the module's own authoritative SP
+(through LSPosed's apexdata redirection), with a Provider and launch-intent delivery
+as redundant channels. Root is only requested when you save switches, to sync a
+global fallback copy for devices where the SP and the other channels are unreadable;
+denying it does not break anything.
 
 ## 从源码构建 / Build from source
 
 本项目刻意不依赖 Gradle / Android SDK：
 
 ```
+# JDK 17+、dalvik-dx / apksig 两个 jar；中文 Windows 额外固定源码编码：
+JAVA_TOOL_OPTIONS=-Dfile.encoding=UTF-8 PYTHONIOENCODING=utf-8 \
+HMT_JDK=/path/to/jdk17 \
+HMT_DX_JAR=/path/to/dalvik-dx-11.0.0_r3.jar \
+HMT_APKSIG_JAR=/path/to/apksig-7.4.1.jar \
 python tools/build_module.py
 ```
 
+脚本默认在仓库父目录的 `tools/jdk21/jdk-21.0.12+8` 与 `tools/jadx147/lib/` 找
+JDK / jar；布局不同时用上面的变量覆盖（`HMT_ROOT` 可整体改根）。签名密钥不随仓库
+分发（`HMT_KEYSTORE` / `HMT_KS_PASS` / `HMT_KS_ALIAS`，或 gitignored 的本地配置）。
 流程：`javac --release 8`（手写 stub）→ dalvik `dx` → 手写二进制 AndroidManifest
-（`axml_writer.py`）+ 最小 `resources.arsc`（`arsc_builder.py`）→ zip 打包 → apksig 签名。
-产物输出至 `dist/`。构建深坑记录见 [PITFALLS.md](PITFALLS.md)。
+（`axml_writer.py`）+ 最小 `resources.arsc`（`arsc_builder.py`）→ zip 打包 → apksig
+签名。产物输出至 `dist/HonorMarketTamer-v<version>.apk`。构建深坑见
+[PITFALLS.md](PITFALLS.md)。
 
 This project deliberately avoids Gradle and the Android SDK: compile with plain
 `javac --release 8` against hand-written stubs, dex it, emit a binary manifest
 (`axml_writer.py`) and a minimal `resources.arsc` (`arsc_builder.py`) by hand,
-zip, then sign with apksig. Output lands in `dist/`. See
-[PITFALLS.md](PITFALLS.md) for the hard-won lessons.
+zip, then sign with apksig. Output lands in `dist/`. The script looks for the JDK
+and jars under `tools/jdk21/…` and `tools/jadx147/lib/` next to the repo; override
+with `HMT_JDK`, `HMT_DX_JAR`, `HMT_APKSIG_JAR` (or `HMT_ROOT`) when your layout
+differs. See [PITFALLS.md](PITFALLS.md) for the hard-won lessons.
 
 ## 项目结构 / Project layout
 
 ```
 app/src/main/java/com/tamer/honormarket/
 ├── MainHook.java              # Xposed 入口 / entrypoint
-├── TamerConfig.java           # 开关键与三级配置加载 / keys + config loading
+├── TamerConfig.java           # 开关 + 多通道配置（SP 直读/host-conf/Provider/root 兜底）/ keys + config channels
+├── ConfigProvider.java        # 只读配置 Provider / read-only config provider
 ├── hooks/                     # 各功能 Blocker / feature blockers
-│   ├── RecommendFeedBlocker   # 搜索&详情推荐流 / search & detail feeds
-│   ├── MineSectionBlocker     # 「我的」页卡片 / mine-page cards
-│   ├── RollWordBlocker        # 滚动热词 / rolling banner
-│   ├── TabStripper            # 底部页签 / bottom tabs
-│   ├── PushWakeBlocker        # 推送与自启 / push & wake-up
-│   └── SplashAdBlocker        # 开屏广告 / splash ads
+│   ├── SplashAdBlocker / DialogBlocker / ActivityBlocker / ToolPageEntryBlocker
+│   ├── RecommendFeedBlocker / SearchAdBlocker / MineSectionBlocker / RollWordBlocker
+│   ├── TabStripper / PushBlocker / WakeBlocker
+│   ├── HealthSensorGate / FingerprintVibration
+│   └── ConfigRelay / HostCtx / HookUtil
 └── ui/SettingsActivity.java   # 纯代码设置页 / code-only settings UI
 tools/
 ├── build_module.py            # 一键构建流水线 / one-shot build pipeline
 ├── axml_writer.py             # 二进制 AXML 编码器 / binary AXML encoder
 ├── arsc_builder.py            # 最小 resources.arsc 构建器 / minimal arsc builder
 ├── _validate_arsc.py          # arsc chunk 链校验器 / arsc chain validator
+├── _cmp_arsc.py               # 与真机 arsc 对比 / diff against vendor arsc
 └── icon/ic_launcher.png       # 中性图标 / neutral icon
 ```
 

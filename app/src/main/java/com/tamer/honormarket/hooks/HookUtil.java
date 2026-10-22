@@ -36,6 +36,20 @@ public final class HookUtil {
                                    final int argc, final FlexCallback cb) {
         try {
             Class<?> clazz = XposedHelpers.findClass(className, cl);
+            // hookAllMethods 对不存在的方法名不抛错，只会注册 0 个回调（静默落空）。
+            // 这里先做一次声明方法核对，适配新版时能在日志里直接看到 MISSING。
+            boolean declared = false;
+            for (java.lang.reflect.Method m : clazz.getDeclaredMethods()) {
+                if (m.getName().equals(methodName)) {
+                    declared = true;
+                    break;
+                }
+            }
+            if (!declared) {
+                XposedBridge.log("[HonorMarketTamer] MISSING " + className + "#"
+                        + methodName + " (no declared method, argc=" + argc + ")");
+                return;
+            }
             XC_MethodHook wrapper = new XC_MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {

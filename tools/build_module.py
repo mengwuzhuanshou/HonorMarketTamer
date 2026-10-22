@@ -62,8 +62,8 @@ APP_SRC = os.path.join(PROJ, "app", "src", "main", "java")
 ASSETS = os.path.join(PROJ, "app", "src", "main", "assets")
 
 PKG = "com.tamer.honormarket"
-VERSION_NAME = "1.4.9"
-VERSION_CODE = 40
+VERSION_NAME = "1.4.11"
+VERSION_CODE = 42
 
 # 应用图标：中性购物袋图标（tools/icon/ic_launcher.png，无品牌素材）
 ICON_PNG = os.path.join(PROJ, "tools", "icon", "ic_launcher.png")
@@ -119,11 +119,13 @@ def main():
     os.makedirs(os.path.join(BUILD, "app_classes"), exist_ok=True)
     os.makedirs(DIST, exist_ok=True)
 
-    run([JAVAC, "--release", "8", "-nowarn", "-d",
+    # -encoding 必须显式给：JDK18+ 默认 UTF-8，但 JDK17 及更早跟随系统 ANSI（中文机=GBK），
+    # 会把源码里的中文注释判成非法字符。
+    run([JAVAC, "--release", "8", "-nowarn", "-encoding", "UTF-8", "-d",
          os.path.join(BUILD, "stub_classes")]
         + java_sources(STUB_SRC), "compile stubs")
 
-    run([JAVAC, "--release", "8", "-nowarn",
+    run([JAVAC, "--release", "8", "-nowarn", "-encoding", "UTF-8",
          "-cp", os.path.join(BUILD, "stub_classes"), "-d",
          os.path.join(BUILD, "app_classes")]
         + java_sources(APP_SRC), "compile module")

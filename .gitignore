@@ -25,5 +25,6 @@ tools/diag.ps1
 # local junk
 *.log
 _tmp/
+tmp/
 .DS_Store
 Thumbs.db

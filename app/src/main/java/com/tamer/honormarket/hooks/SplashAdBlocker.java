@@ -128,6 +128,60 @@ public final class SplashAdBlocker {
                         param.setResult(null);
                     }
                 });
+
+        // ===== 16.1.10.301 适配 =====
+        // 9) 视图工厂再次换名：SplashUtils.o(Activity,SplashBase,SplashManager)
+        //    → SplashUtils.h(...)（仍返回 AdSplashScreen）。cached 与 v3 两条数据路径
+        //    最终都由 SplashManager.G/I 调用它（16.1.10.301 源码实证），所以这是
+        //    本版最稳的单一拦截点；置 null 后 this.m=null，走原生无广告收尾。
+        //    同时旧钩子 3（SplashManager.H 事件路径）在本版仍存在并保留。
+        HookUtil.tryHookFlex(cl,
+                "com.hihonor.appmarket.main.splash.utils.a", "h", 3,
+                new HookUtil.FlexCallback() {
+                    @Override
+                    public void fire(MethodHookParam param) {
+                        XposedBridge.log("[HonorMarketTamer] splash view utils.a.h -> null");
+                        param.setResult(null);
+                    }
+                });
+
+        // 10) V3 数据入口换签名：d(String,String,lj1,SplashLaunchGlobalConfig,ContinuationImpl)
+        //     从 3 参变 5 参（16.1.10.301 实证）。钩子 2/5 的 argc=3 过滤在本版永不命中，
+        //     这正是升级后开屏广告回归的直接原因——数据侧漏拦，只剩钩子 9 的视图兜底。
+        //     返回 null 即 SplashBase 缺失，调用方不再走 I()/g()，广告视图根本不创建。
+        HookUtil.tryHookFlex(cl, "com.hihonor.appmarket.main.splash.v3.a",
+                "d", 5, new HookUtil.FlexCallback() {
+                    @Override
+                    public void fire(MethodHookParam param) {
+                        XposedBridge.log("[HonorMarketTamer] splash v3.d(5) -> null");
+                        param.setResult(null);
+                    }
+                });
+
+        // 11) 缓存路径数据入口整体换类名+换签名：CachedSplashScreenService 被混淆成
+        //     com.hihonor.appmarket.main.splash.cached.a，且两个取数方法都从「无 continuation
+        //     的老签名」变成带 ContinuationImpl 的 2 参挂起函数：
+        //       c(String,Continuation) = getAvailableSplashData（主入口）
+        //       d(String,Continuation) = getAvailableSplashDataFromIcon（图标预取分支）
+        //     老钩子 1/6 在本版 ClassNotFound，所以两条都要按 argc=2 拦在源头。
+        //     注意：实参 continuation 是协程自身（类名不含 "Continuation"），不能按类名过滤，
+        //     该类只有这两个取数方法，直接按签名拦。
+        HookUtil.tryHookFlex(cl, "com.hihonor.appmarket.main.splash.cached.a",
+                "c", 2, new HookUtil.FlexCallback() {
+                    @Override
+                    public void fire(MethodHookParam param) {
+                        XposedBridge.log("[HonorMarketTamer] splash cached.c(2) -> null");
+                        param.setResult(null);
+                    }
+                });
+        HookUtil.tryHookFlex(cl, "com.hihonor.appmarket.main.splash.cached.a",
+                "d", 2, new HookUtil.FlexCallback() {
+                    @Override
+                    public void fire(MethodHookParam param) {
+                        XposedBridge.log("[HonorMarketTamer] splash cached.d(2) -> null");
+                        param.setResult(null);
+                    }
+                });
     }
 
     private SplashAdBlocker() {}

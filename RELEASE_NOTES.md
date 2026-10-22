@@ -1,5 +1,30 @@
 # HonorMarketTamer Release notes
 
+## v1.4.11
+versionCode 42 · 合并发布：含从未单独发布的 v1.4.10
+
+⚠ AI-generated module / 本模块由 AI 生成，代码未经人工长期审计，请自行评估风险。
+
+### 更新内容 / What's new
+
+- ⚠ 本版改用新签名证书（旧密钥随本地数据事故丢失、不可恢复）：从 v1.4.9 及更早版本
+  **必须先卸载旧模块再安装**，原地升级会被系统拒绝；卸载会连勾选状态一起丢，装好重勾一次。
+  Signed with a new certificate (the old key is unrecoverably gone): uninstall the module
+  before installing this build — an in-place update will be rejected, and your switches.
+- 市场 16.1.10.301 适配，修开屏广告/搜索栏滚动热词/「把应用更新卡片加到桌面」弹窗回归。
+  开屏的直接原因是参数表漂移：数据入口多了一个协程续传参数（3 参 → 5 参）、缓存类整体改名，
+  按参数个数过滤的旧钩子在新版永不命中；已重挂新签名，旧钩子保留兼容老版本市场。
+  Adapted to market 16.1.10.301 (splash ads, rolling hot words, the new "add update widget
+  to desktop" dialog). The splash regression was parameter drift, not renaming: the data
+  entry gained a coroutine parameter (3 → 5) and the cached-splash class was renamed, so the
+  argc-filtered hooks silently stopped matching. New anchors added, old ones kept.
+- 挂钩落空不再静默：方法在本版不存在时日志直接打 `MISSING 类#名`，升级后能一眼看出哪个
+  锚点掉了（此前的表现为"钩子已装配"但广告照旧）。
+  A hook that matches nothing now logs `MISSING class#method` instead of failing silently —
+  previously a drifted anchor still reported "armed" while the ad kept showing.
+
+---
+
 ## v1.4.9
 versionCode 40 · 合并发布：含从未单独发布的 v1.4.8（指纹解锁震动）
 
