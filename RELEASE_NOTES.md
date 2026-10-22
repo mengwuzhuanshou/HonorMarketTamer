@@ -23,6 +23,16 @@ versionCode 42 · 合并发布：含从未单独发布的 v1.4.10
   A hook that matches nothing now logs `MISSING class#method` instead of failing silently —
   previously a drifted anchor still reported "armed" while the ad kept showing.
 
+### 本版取证范围 / What this version is verified for
+
+- 搜索框滚动热词：开/关双向真机坐实。
+- 开屏广告、小组件弹窗：钩子装配已确认，**实际命中未取证**——验证期间服务端未下发开屏素材、
+  设备也没有可更新应用（弹窗缺触发条件）。若仍出现这两项，请带 LSPosed 日志（过滤
+  `HonorMarketTamer`）反馈。
+  Rolling hot-words verified both ways on device. Splash and the widget dialog are confirmed
+  armed only — their live hits could not be captured (no splash material was served and no
+  app was updatable). If either still shows, please report with your LSPosed log.
+
 ---
 
 ## v1.4.9
