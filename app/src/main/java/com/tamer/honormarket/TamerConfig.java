@@ -99,7 +99,7 @@ public final class TamerConfig {
     public static final String KEY_SAFETY      = "block_safety_check";  // 安全检测
     public static final String KEY_APP_MANAGE  = "block_app_manage";    // 应用管理(安装/卸载管理)
     public static final String KEY_MSG_CENTER  = "block_msg_center";    // 消息中心
-    public static final String KEY_QIANGXIAN_TAB = "block_qiangxian_tab"; // 抢鲜 Tab
+    public static final String KEY_QIANGXIAN_TAB = "block_qiangxian_tab"; // 抢鲜/发现 Tab（16.1.12.303 起改名「发现」）
     public static final String KEY_APPS_TAB    = "block_apps_tab";      // 应用 Tab
 
     // ===== 首页搜索框（默认不屏蔽）=====
@@ -117,6 +117,8 @@ public final class TamerConfig {
     public static final String KEY_MINE_SLIDE    = "mine_block_slide";    // 滑一滑发现更多精彩
     public static final String KEY_MINE_SAFETY   = "mine_block_safety";   // 安全检测板块
     public static final String KEY_MINE_CLEAN    = "mine_block_clean";    // 清理加速板块
+    public static final String KEY_MINE_INSTALL  = "mine_block_install";  // 「安装」卡片（安装队列入口）
+    public static final String KEY_MINE_UNINSTALL = "mine_block_uninstall"; // 「卸载」推荐卡片
     public static final String KEY_MINE_SERVICES = "mine_block_services"; // 常用服务板块
     public static final String KEY_MINE_SIGNIN   = "mine_block_signin";   // 签到领奖入口
 
@@ -127,13 +129,14 @@ public final class TamerConfig {
     // ===== SystemUI 指纹解锁震动（默认开；作用域 com.android.systemui）=====
     public static final String KEY_FP_VIBRATE = "fingerprint_vibrate";
 
-    /** 全部开关键（设置页序列化用）——Tab 类仅保留 应用/抢鲜/游戏 */
+    /** 全部开关键（设置页序列化用）——Tab 类仅保留 应用/抢鲜(发现)/游戏 */
     public static final String[] ALL_KEYS = {
         KEY_MASTER, KEY_SPLASH_AD, KEY_OP_DIALOG, KEY_OP_FLOAT, KEY_WIDGET_TIP,
         KEY_PERS_AD, KEY_TOOLPAGE_ENTRY, KEY_PUSH, KEY_WAKE, KEY_SILENT_UPD, KEY_UPDATE_NOTIFY,
         KEY_ALL_NOTIFY, KEY_GAME_TAB, KEY_QIANGXIAN_TAB, KEY_APPS_TAB,
         KEY_HOME_ROLLWORD,
-        KEY_MINE_SIGNIN, KEY_MINE_SAFETY, KEY_MINE_CLEAN, KEY_MINE_SERVICES,
+        KEY_MINE_SIGNIN, KEY_MINE_SAFETY, KEY_MINE_CLEAN, KEY_MINE_INSTALL,
+        KEY_MINE_UNINSTALL, KEY_MINE_SERVICES,
         KEY_MINE_SLIDE, KEY_MINE_FEED, KEY_SEARCH_FEED, KEY_UPDATE_FEED,
         KEY_DETAIL_REC, KEY_SEARCH_AD_BOOTH, KEY_SEARCH_MUST,
         KEY_HEALTH_GATE, KEY_FP_VIBRATE,

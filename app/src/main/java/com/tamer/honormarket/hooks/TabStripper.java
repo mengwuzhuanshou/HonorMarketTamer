@@ -418,7 +418,7 @@ public final class TabStripper {
         return "name=" + name + ",type=" + type + ",id=" + id;
     }
 
-    /** 规则集：每次进程冷加载时固化一次（仅 应用/抢鲜/游戏 三个 Tab 开关） */
+    /** 规则集：每次进程冷加载时固化一次（仅 应用/抢鲜(发现)/游戏 三个 Tab 开关） */
     private static final class TabRules {
         final boolean blkGame, blkApps, blkQiangxian;
 
@@ -445,7 +445,11 @@ public final class TabStripper {
             String name = strOf(page, "getPageName");
             if (blkGame && match(type, name, 6, "游戏")) return true;
             if (blkApps && match(type, name, 7, "应用")) return true;
-            if (blkQiangxian && name != null && name.contains("抢鲜")) return true;
+            // 16.1.12.303 起“抢鲜”更名为“发现”（pageType 仍为 16）；
+            // 名字兜底保留旧版匹配，type 兜住后续再次改名。
+            if (blkQiangxian && (match(type, name, 16, "抢鲜") || "发现".equals(name))) {
+                return true;
+            }
             return false;
         }
 

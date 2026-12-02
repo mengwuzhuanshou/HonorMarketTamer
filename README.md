@@ -24,14 +24,14 @@ feature is an independent switch you can toggle on or off at any time.
 | 推荐流 Feed | 详情页推荐区块、更新页“新应用”推荐 / Detail-page recommendations & "new apps" on Updates page |
 | 广告 Ads | 开屏广告、运营活动弹窗、悬浮窗、桌面卡片推广、个性化广告弹窗 / Splash ads, promo dialogs, floating windows, widget tips, personalized ads |
 | 骚扰 Nuisance | 营销推送通知、自启与广播唤醒 / Marketing push notifications, auto-start & broadcast wake-ups |
-| 页面 Pages | 底部「游戏/应用/抢鲜」页签 / Bottom tabs: Games / Apps / Early-Access |
-| 「我的」页 Mine page | 签到、安全检测、清理加速、常用服务、滑动横幅卡片 / Check-in, security scan, cleaner, services, swipe banner cards |
+| 页面 Pages | 底部「游戏/应用/发现（原抢鲜）」页签 / Bottom tabs: Games / Apps / Discover (was Early-Access) |
+| 「我的」页 Mine page | 签到、安全检测、清理加速、安装、卸载、常用服务、滑动横幅卡片 / Check-in, security scan, cleaner, Install card, Uninstall card, services, swipe banner cards |
 | 搜索 Search | 搜索框滚动热词横幅 / Rolling hot-word banner in the search box |
 | 搜索 Search | 搜索结果首位广告展位大卡、底部「装机必备」横滑 / First-position ad booth card & "Must-install" strip in search results |
 | 广告 Ads | 工具页标题栏运营活动入口（应用更新/安装管理等，如"耀耀农场"树形图标）/ Tool-page header activity entries (Updates, Install Manager, …) |
 
-共 28 个功能开关（另有 1 个总开关），默认配置即推荐配置。设置页每个选项均附英文说明。
-28 feature switches plus a master switch; defaults are the recommended set. Every option in the
+共 30 个功能开关（另有 1 个总开关），默认配置即推荐配置。设置页每个选项均附英文说明。
+30 feature switches plus a master switch; defaults are the recommended set. Every option in the
 settings UI carries an English subtitle.
 
 ## 环境要求 / Requirements

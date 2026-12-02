@@ -97,13 +97,15 @@ public class SettingsActivity extends Activity {
         section("底部 Tab 屏蔽（默认保留，按需打开）", "Bottom tabs (kept by default)");
         addSwitch(TamerConfig.KEY_GAME_TAB,   "屏蔽游戏 Tab", "Hide Games tab", "移除底栏“游戏”频道及游戏页面");
         addSwitch(TamerConfig.KEY_APPS_TAB,   "屏蔽应用 Tab", "Hide Apps tab", "移除底栏“应用”频道");
-        addSwitch(TamerConfig.KEY_QIANGXIAN_TAB, "屏蔽抢鲜 Tab", "Hide Early-Access tab", "移除底栏“抢鲜”频道");
+        addSwitch(TamerConfig.KEY_QIANGXIAN_TAB, "屏蔽发现 Tab（原抢鲜）", "Hide Discover tab (was Early-Access)", "移除底栏“发现”频道（16.1.12.303 起由“抢鲜”更名）");
 
         // ===== 「我的」页板块屏蔽（默认保留）=====
         section("「我的」页板块屏蔽（默认保留，按需打开）", "\"Mine\" page cards (kept by default)");
         addSwitch(TamerConfig.KEY_MINE_SIGNIN,   "屏蔽签到领奖", "Hide check-in card", "隐藏“我的”页签到领奖入口卡片");
         addSwitch(TamerConfig.KEY_MINE_SAFETY,   "屏蔽安全检测", "Hide security-scan card", "隐藏“我的”页安全检测板块");
         addSwitch(TamerConfig.KEY_MINE_CLEAN,    "屏蔽清理加速", "Hide cleaner card", "隐藏“我的”页清理加速板块");
+        addSwitch(TamerConfig.KEY_MINE_INSTALL,  "屏蔽“安装”卡片", "Hide Install card", "隐藏“我的”页“安装”卡片（安装队列/安装管理入口）");
+        addSwitch(TamerConfig.KEY_MINE_UNINSTALL, "屏蔽“卸载”卡片", "Hide Uninstall card", "隐藏“我的”页“卸载”推荐卡片（闲置应用卸载入口）");
         addSwitch(TamerConfig.KEY_MINE_SERVICES, "屏蔽常用服务", "Hide common-services card", "隐藏“我的”页常用服务板块");
         addSwitch(TamerConfig.KEY_MINE_SLIDE,    "屏蔽滑一滑·发现更多精彩", "Hide swipe banner", "隐藏“我的”页滑动推广横幅");
 

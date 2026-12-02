@@ -12,6 +12,9 @@ public class View {
     public View(Context context) { }
     public void setPadding(int left, int top, int right, int bottom) { }
     public void setLayoutParams(ViewGroup.LayoutParams params) { }
+    public ViewGroup.LayoutParams getLayoutParams() { return null; }
+    public int getHeight() { return 0; }
+    public boolean post(Runnable action) { return true; }
     public void setOnClickListener(OnClickListener l) { }
     public void setVisibility(int visibility) { }
     public int getVisibility() { return VISIBLE; }

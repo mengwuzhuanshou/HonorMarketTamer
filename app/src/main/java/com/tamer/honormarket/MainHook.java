@@ -100,10 +100,13 @@ public class MainHook implements IXposedHookLoadPackage {
                 + " push=" + cfg.get(TamerConfig.KEY_PUSH, true)
                 + " wake=" + cfg.get(TamerConfig.KEY_WAKE, true)
                 + " gameTab=" + cfg.get(TamerConfig.KEY_GAME_TAB, false)
+                + " findTab=" + cfg.get(TamerConfig.KEY_QIANGXIAN_TAB, false)
                 + " rollword=" + cfg.get(TamerConfig.KEY_HOME_ROLLWORD, false)
                 + " mine[signin=" + cfg.get(TamerConfig.KEY_MINE_SIGNIN, false)
                 + " safety=" + cfg.get(TamerConfig.KEY_MINE_SAFETY, false)
                 + " clean=" + cfg.get(TamerConfig.KEY_MINE_CLEAN, false)
+                + " install=" + cfg.get(TamerConfig.KEY_MINE_INSTALL, false)
+                + " uninstall=" + cfg.get(TamerConfig.KEY_MINE_UNINSTALL, false)
                 + " services=" + cfg.get(TamerConfig.KEY_MINE_SERVICES, false)
                 + " slide=" + cfg.get(TamerConfig.KEY_MINE_SLIDE, false) + "]"
                 + " feed[mine=" + cfg.get(TamerConfig.KEY_MINE_FEED, true)

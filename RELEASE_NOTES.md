@@ -1,5 +1,39 @@
 # HonorMarketTamer Release notes
 
+## v1.4.13
+versionCode 44
+
+⚠ AI-generated module / 本模块由 AI 生成，代码未经人工长期审计，请自行评估风险。
+
+### 更新内容 / What's new
+
+- 「发现」页签（16.1.12.303 由「抢鲜」更名）纳入既有「屏蔽发现 Tab」开关：
+  按 pageType=16 或名称「发现」匹配，底栏可只剩「首页」「我的」。
+  The "Discover" tab (renamed from Early-Access in 16.1.12.303) now matches the
+  existing hide-tab switch by pageType=16 or name, leaving Home + Mine only.
+- 「我的」页适配 16.1.12.303 的 AppManage V2 合体卡（viewType 2009/2010）：
+  清理加速、安全检测按资源 id 隐藏；新增「安装」「卸载」两个独立开关。
+  Mine-page support for the V2 app-manage card (2009/2010): cleaner & security scan
+  hide by resource id; new independent switches for the Install and Uninstall cards.
+- 「卸载」卡隐藏后第二行锚点塌缩，自动补 120dp 行距，布局不重叠。
+  When the Uninstall card is hidden, the second row gets a 120dp top-margin
+  compensation so it does not overlap the first row.
+- 与 v1.4.12 同签名密钥，可直接覆盖安装。
+  Same signing key as v1.4.12; installs over it directly.
+
+### 本版取证范围 / What this version is verified for
+
+- 真机（LDY-AN00，市场 16.1.12.303，2026-12-03 00:49–00:54）：
+  * 底栏仅「首页」「我的」；日志 `menu dropped` + `tab dropped via R: name=发现,type=16`。
+  * 四卡隐藏：`mine-hide clean_up_view/safety_check_view/install/uninstall`，
+    更新卡保留并撑满整行；开关全关后四卡恢复（两行布局正常）；仅隐藏卸载卡时
+    第二行 42px 行距无重叠。
+  * 四开关双向驱动（设置页拨开关→SP 代次前进→冷启）均按预期生效。
+  Verified on a real device (LDY-AN00, market 16.1.12.303): Discover tab dropped with
+  hit logs; all four mine cards hide via their switches and come back when off;
+  partial-hide layout (Uninstall only) keeps proper spacing; both directions driven
+  through the settings UI.
+
 ## v1.4.12
 versionCode 43
 

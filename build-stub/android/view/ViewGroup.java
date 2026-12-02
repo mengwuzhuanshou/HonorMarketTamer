@@ -19,4 +19,14 @@ public class ViewGroup extends View {
             this.height = height;
         }
     }
+
+    public static class MarginLayoutParams extends LayoutParams {
+        public int leftMargin;
+        public int topMargin;
+        public int rightMargin;
+        public int bottomMargin;
+        public MarginLayoutParams(int width, int height) {
+            super(width, height);
+        }
+    }
 }

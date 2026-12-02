@@ -14,12 +14,15 @@ import de.robv.android.xposed.XposedHelpers;
  * 「我的」页板块屏蔽（MarketManageFragment / MarketManageTopAdapter）：
  *
  * 结构化部分（稳定锚点，全名类）：
- *  - MarketManageTopAdapter#onBindViewHolder 两个重载 + e0 兜底，
- *    viewType=2007(CoreTools 卡) 内隐藏 safety_check_view / clean_up_view 子块；
- *    viewType=2004(常用服务卡) 整卡隐藏。应用更新子块(app_update_card)永不动。
- *  - 独立安全检测数据(2002) 在新布局下由 NullViewHolder 渲染为 GONE，无需处理。
+ *  - MarketManageTopAdapter#onBindViewHolder 两个重载 + e0 兜底：
+ *    viewType=2009/2010（16.1.12.303 的 AppManage 合体卡，MineAppManageV2 布局）
+ *    内隐藏 clean_up_view / safety_check_view / install / uninstall 子卡；
+ *    viewType=2007（旧版 CoreTools 卡）内隐藏 clean_up_view / safety_check_view；
+ *    viewType=2004（常用服务卡）整卡隐藏。应用更新卡(app_update_card)永不动。
  *  - 资源 id 用 Resources.getIdentifier 运行时解析（LSPosed 环境反射 R$id 会失败），
  *    首次解析后缓存，含"不存在"负缓存。
+ *  - 「安装/卸载」与清理/安全同属 V2 合体卡；卸载卡被 GONE 后，第二行
+ *    (clean/safety) 的 top_toBottomOf 锚点失效会重叠，需补 topMargin。
  *
  * 兜底扫描部分（服务端动态卡片，文案不在 APK 里）：
  *  - onResume/onHiddenChanged/onViewCreated 后延迟扫描页面视图树，
@@ -34,8 +37,10 @@ public final class MineSectionBlocker {
             "com.hihonor.appmarket.mine.MarketManageFragment";
     private static final String TARGET_PKG = "com.hihonor.appmarket";
 
-    /** MarketManageTopAdapter 的 viewType（j45 数据类构造里写死） */
-    private static final int VT_CORE_TOOLS = 2007;      // 安全检测+清理加速(+应用更新) 合体卡
+    /** MarketManageTopAdapter 的 viewType（数据类构造里写死） */
+    private static final int VT_CORE_TOOLS = 2007;      // 旧版：安全检测+清理加速 合体卡
+    private static final int VT_APP_MANAGE = 2009;      // 16.1.12.303：更新/安装/卸载/清理/安全 V2 合体卡
+    private static final int VT_APP_MANAGE_ALT = 2010;  // 同上，实验分组变体（t8b.e()==0 时切换）
     private static final int VT_COMMON_SERVICE = 2004;  // 常用服务卡
     private static final long[] SWEEP_DELAYS = { 600L, 1500L, 3000L, 5000L };
 
@@ -48,6 +53,8 @@ public final class MineSectionBlocker {
 
     private static boolean sClean;
     private static boolean sSafety;
+    private static boolean sInstall;
+    private static boolean sUninstall;
     private static boolean sServices;
     private static boolean sSignin;
     private static boolean sSlide;
@@ -59,11 +66,14 @@ public final class MineSectionBlocker {
     public static void hook(ClassLoader cl, com.tamer.honormarket.TamerConfig cfg) {
         sClean    = cfg.get(com.tamer.honormarket.TamerConfig.KEY_MINE_CLEAN, false);
         sSafety   = cfg.get(com.tamer.honormarket.TamerConfig.KEY_MINE_SAFETY, false);
+        sInstall  = cfg.get(com.tamer.honormarket.TamerConfig.KEY_MINE_INSTALL, false);
+        sUninstall = cfg.get(com.tamer.honormarket.TamerConfig.KEY_MINE_UNINSTALL, false);
         sServices = cfg.get(com.tamer.honormarket.TamerConfig.KEY_MINE_SERVICES, false);
         sSignin   = cfg.get(com.tamer.honormarket.TamerConfig.KEY_MINE_SIGNIN, false);
         sSlide    = cfg.get(com.tamer.honormarket.TamerConfig.KEY_MINE_SLIDE, false);
         sMineLoading = cfg.get(com.tamer.honormarket.TamerConfig.KEY_MINE_FEED, true);
-        if (!sClean && !sSafety && !sServices && !sSignin && !sSlide && !sMineLoading) {
+        if (!sClean && !sSafety && !sInstall && !sUninstall
+                && !sServices && !sSignin && !sSlide && !sMineLoading) {
             XposedBridge.log(TAG + "MineSectionBlocker: all off, skip");
             return;
         }
@@ -74,7 +84,7 @@ public final class MineSectionBlocker {
     // ---------- 结构化：bind 时隐藏 ----------
 
     private static void hookBind(final ClassLoader cl) {
-        if (!sClean && !sSafety && !sServices) {
+        if (!sClean && !sSafety && !sInstall && !sUninstall && !sServices) {
             return;
         }
         try {
@@ -112,46 +122,126 @@ public final class MineSectionBlocker {
         int vt = ((Integer) vtObj).intValue();
         if (vt == VT_CORE_TOOLS) {
             hideCoreToolsBlocks(root);
+        } else if (vt == VT_APP_MANAGE || vt == VT_APP_MANAGE_ALT) {
+            hideAppManageBlocks(root);
         } else if (vt == VT_COMMON_SERVICE && sServices) {
             hideOnce(root, "common-service-card");
         }
     }
 
     private static void hideCoreToolsBlocks(android.view.View root) {
-        if (sClean) {
-            hideById(root, "clean_up_view");
-            hideById(root, "clean_up_icon");
-            hideById(root, "clean_up_title");
-            hideById(root, "clean_up_subtitle");
+        hideCardsById(root);
+    }
+
+    /** 16.1.12.303 的 V2 合体卡：更新/安装/卸载/清理/安全 同属一个 item */
+    private static void hideAppManageBlocks(final android.view.View root) {
+        hideCardsById(root);
+        boolean uninstallGone = false;
+        if (sUninstall) {
+            uninstallGone = hideById(root, "uninstall");
         }
-        if (sSafety) {
-            hideById(root, "safety_check_view");
-            hideById(root, "safety_check_title");
-            hideById(root, "safety_check_subtitle");
-            hideById(root, "scan_finish_layout");
-            hideById(root, "scan_finish_sub_layout");
-            hideById(root, "process_view_v2");
-            hideById(root, "warning_tips_imageview");
-            hideById(root, "default_status");
+        if (uninstallGone) {
+            // clean/safety 的 top_toBottomOf 锚在 uninstall 上；uninstall 被 GONE
+            // 后其 bottom 塌缩到父顶部，第二行会与“更新”卡重叠，补一段与首行
+            // 同高的 topMargin（布局首行固定 120dp）。
+            final android.view.View r = root;
+            root.post(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        shiftSecondRow(r);
+                    } catch (Throwable ignored) { }
+                }
+            });
         }
     }
 
-    /** 运行时解析 id（带缓存与负缓存），找到且可见则 GONE */
-    private static void hideById(android.view.View root, String name) {
+    private static void shiftSecondRow(android.view.View root) {
+        android.view.View update = viewById(root, "app_update_card");
+        float den = root.getResources().getDisplayMetrics().density;
+        int rowH = update != null ? update.getHeight() : 0;
+        if (rowH <= 0) {
+            rowH = Math.round(120 * den);
+        }
+        int margin = rowH + Math.round(12 * den);
+        applyTopMargin(root, "clean_up_view", margin);
+        applyTopMargin(root, "safety_check_view", margin);
+    }
+
+    private static void applyTopMargin(android.view.View root, String name, int margin) {
+        android.view.View v = viewById(root, name);
+        if (v == null || v.getVisibility() == android.view.View.GONE) {
+            return;
+        }
+        android.view.ViewGroup.LayoutParams lp = v.getLayoutParams();
+        if (lp instanceof android.view.ViewGroup.MarginLayoutParams) {
+            android.view.ViewGroup.MarginLayoutParams mlp =
+                    (android.view.ViewGroup.MarginLayoutParams) lp;
+            if (mlp.topMargin == margin) {
+                return;
+            }
+            mlp.topMargin = margin;
+            v.setLayoutParams(mlp);
+        }
+    }
+
+    private static android.view.View viewById(android.view.View root, String name) {
+        try {
+            Integer id = idOf(root, name);
+            return id == null ? null : root.findViewById(id.intValue());
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static void hideCardsById(android.view.View root) {
+        if (sClean) hideCleanBlocks(root);
+        if (sSafety) hideSafetyBlocks(root);
+        if (sInstall) {
+            hideById(root, "install");
+        }
+    }
+
+    private static void hideCleanBlocks(android.view.View root) {
+        hideById(root, "clean_up_view");
+        hideById(root, "clean_up_icon");
+        hideById(root, "clean_up_title");
+        hideById(root, "clean_up_subtitle");
+    }
+
+    private static void hideSafetyBlocks(android.view.View root) {
+        hideById(root, "safety_check_view");
+        hideById(root, "safety_check_title");
+        hideById(root, "safety_check_subtitle");
+        hideById(root, "scan_finish_layout");
+        hideById(root, "scan_finish_sub_layout");
+        hideById(root, "process_view_v2");
+        hideById(root, "warning_tips_imageview");
+        hideById(root, "default_status");
+    }
+
+    /** 运行时解析 id（带缓存与负缓存），找到且可见则 GONE；返回该视图当前是否 GONE */
+    private static boolean hideById(android.view.View root, String name) {
         try {
             Integer id = idOf(root, name);
             if (id == null) {
-                return;
+                return false;
             }
             android.view.View v = root.findViewById(id.intValue());
-            if (v != null && v.getVisibility() != android.view.View.GONE) {
+            if (v == null) {
+                return false;
+            }
+            if (v.getVisibility() != android.view.View.GONE) {
                 v.setVisibility(android.view.View.GONE);
                 int n = sHideCount.incrementAndGet();
                 if (n <= 10 || n % 200 == 0) {
                     XposedBridge.log(TAG + "mine-hide " + name + " #" + n);
                 }
             }
-        } catch (Throwable ignored) { }
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     private static Integer idOf(android.view.View anyViewInApp, String name) {
