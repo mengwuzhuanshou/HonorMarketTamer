@@ -142,6 +142,8 @@ public final class TamerConfig {
     /** 各页面开关对应的 Activity 类名列表 */
     public static final String[][] BLOCKED_ACTIVITIES = {
         { KEY_GAME_TAB,   "com.hihonor.appmarket.module.main.minigame.QuickGameDetailActivity" },
+        // 【16.1.12.303 适配】快游戏详情页从 module.main.minigame 迁到 main.minigame
+        { KEY_GAME_TAB,   "com.hihonor.appmarket.main.minigame.QuickGameDetailActivity" },
         { KEY_GAME_TAB,   "com.hihonor.appmarket.launcher.entrance.shortcut.LauncherHotGameActivity" },
         { KEY_GAME_TAB,   "com.hihonor.appmarket.launcher.entrance.shortcut.LauncherQuickGameActivity" },
         { KEY_QUICK_GAME, "com.hihonor.appmarket.launcher.entrance.quickgame.QuickGameSettingActivity" },

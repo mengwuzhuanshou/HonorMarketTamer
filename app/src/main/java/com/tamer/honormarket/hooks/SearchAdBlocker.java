@@ -16,6 +16,9 @@ import de.robv.android.xposed.XposedHelpers;
  *   - w1(List,boolean)  首屏结果（showSearchResultData）
  *   - G0(List,boolean)  上拉加载更多（showSearchResultMoreData）
  *   - A0(List)          父类 CommAssAdapter 的整表替换（showSearchResultDataForBuild 重建）
+ * 16.1.12.303 漂移（jadx 实证）：w1 变 1 参(uz8)，G0 消失；首屏/加载更多改名为
+ * G1(List,boolean)/O0(List,boolean)，两者都转调父类整表替换 I0(List)/N0(List)
+ * （原 A0 拆成 I0 追加/N0 替换）。四个新锚点全部按 argc 补挂，旧名存档。
  * 三个入口都在进适配器【之前】对传入列表原地过滤：
  *   1. 广告展位卡（结果第一位的大卡，带「广告」标签，layout zy_focus_booth_item）：
  *      条目类型 FocusBoothAppListInfo（@Keep Gson bean，全名类不混淆）→ 整条删除。
@@ -87,12 +90,16 @@ public final class SearchAdBlocker {
                 }
             };
 
-            XposedBridge.hookAllMethods(adapterCls, "w1", sink);   // 首屏
-            XposedBridge.hookAllMethods(adapterCls, "G0", sink);   // 加载更多
+            XposedBridge.hookAllMethods(adapterCls, "G1", sink);   // 16.1.12.303 首屏
+            XposedBridge.hookAllMethods(adapterCls, "O0", sink);   // 16.1.12.303 加载更多
+            XposedBridge.hookAllMethods(adapterCls, "w1", sink);   // 首屏（老版本）
+            XposedBridge.hookAllMethods(adapterCls, "G0", sink);   // 加载更多（老版本）
             Class<?> comm = XposedHelpers.findClass(COMM_ASS_ADAPTER, cl);
-            XposedBridge.hookAllMethods(comm, "A0", sink);         // 重建路径（父类，scoped）
+            XposedBridge.hookAllMethods(comm, "I0", sink);         // 16.1.12.303 重建（父类，scoped）
+            XposedBridge.hookAllMethods(comm, "N0", sink);         // 16.1.12.303 重建（父类，scoped）
+            XposedBridge.hookAllMethods(comm, "A0", sink);         // 老版本重建路径（父类，scoped）
             XposedBridge.log(TAG + "SearchAdBlocker armed on AssSearchResultAdapter"
-                    + " w1/G0 + CommAssAdapter A0(scoped) booth=" + sAdBooth
+                    + " G1/O0/w1/G0 + CommAssAdapter I0/N0/A0(scoped) booth=" + sAdBooth
                     + " must=" + sMust);
         } catch (Throwable t) {
             XposedBridge.log(TAG + "SearchAdBlocker FAILED: " + t);

@@ -1,5 +1,77 @@
 # HonorMarketTamer Release notes
 
+## v1.4.12
+versionCode 43
+
+⚠ AI-generated module / 本模块由 AI 生成，代码未经人工长期审计，请自行评估风险。
+
+### 更新内容 / What's new
+
+- 市场 16.1.12.303 适配：对上一版全部锚点按新版 APK 逐项复核，漂移的重新挂载，
+  旧锚点保留兼容老版本市场。
+  Adapted to market 16.1.12.303: every anchor re-checked against the new APK; drifted
+  ones re-attached, legacy anchors kept for older versions.
+- 主要漂移（类/方法 → 新锚点）：
+  * 「我的」推荐流：请求核心 `MarketManageViewModel#n` → `#I`（4 参）；响应汇聚
+    `MarketManageFragment#Z1` → `#q2`（4 参真 sink）。
+  * 搜索发现页推荐流：请求源头 `SearchActivationViewModel#o` → `#p`（6 参）；
+    列表入口 `AssSearchActivationAdapter#y1` → `#I1`。
+  * 首页搜索框滚动热词：数据入口 → 静态合成 `CommonMainTitleView#y`（5 参），
+    轮换出口回到 `#D()`（0 参）。
+  * 运营弹窗：show 入口再漂移 → `OperationDialog#q0`（3 参）。
+  * 桌面卡片弹窗：`BaseUikitDialogFragment` 的提交路径新增 `l0`（2 参）。
+  * 个性化广告弹窗：旧的 `PersonalizedAdsDialogFragment` 整类删除，改为钩
+    `MainFrameFragmentTemp#V2` 决策并返回 `(false,false)`，UMP 同意弹窗不再弹。
+  * 推送：更新提醒 `UpdateNotifyHandler` 被内联为 `g4b#i`（2 参）；顶部横幅新增
+    `TopNotifyManager#N` 入口。
+  * 详情页推荐：桥接协程迁到 `RecommendDataController$requestMiddle$1$1`。
+  * 快游戏详情页 Activity 包路径迁移（`module.main.minigame` → `main.minigame`）。
+  * 配置中继：Splash/MainActivity 不再覆写 `onNewIntent`，warm 重投递改挂
+    `Activity#onNewIntent` 基类兜底（按实例类名过滤）。
+- 与 v1.4.11 同签名密钥，可直接覆盖安装。
+
+### 本版取证范围 / What this version is verified for
+
+- 已在荣耀 MagicOS 真机（LDY-AN00，市场 16.1.12.303）覆盖安装并冷启：全部新锚点
+  `armed` 日志确认；启动即触发的功能点有实际命中记录——更新页「发现更多」卡片、
+  工具页运营入口、更新流桥接 `resp->null`、电池广播唤醒抑制、模块 SP 实时覆盖
+  （`moduleSp live override gen=… keys=12`）。
+  Installed over v1.4.11 on a real Honor device (market 16.1.12.303): all new anchors
+  report armed; auto-triggered blocks (update-page card, tool-page entry, update-feed
+  bridge, battery-receiver wake suppression, live SP override) have live hit logs.
+- 操作级命中（真机逐项驱动 UI，2026-12-02 23:21–23:29）：
+  * 首页搜索框滚动热词：**双向坐实**——开：`rollword blocked data(y) scene=…replica2/#1`、
+    搜索框空白；关（设置页拨开关→SP 代次前进→冷启）：热词「千问🔥」恢复显示；
+    再开：命中 #1 且恢复空白。
+  * 我的页推荐流：`mine-feed req-core killed #1` + `resp-sink resp->empty #1`，页面无推荐流。
+  * 搜索发现页：`search-req killed at source #1` + `search-adapter list->null #1`，页面无推荐。
+  * 搜索结果广告展位：`search-ad booth removed x1`（`search list scan size=26/27` 构成核对），
+    首位广告大卡消失、首条为普通应用。
+  * 详情页推荐：`detail-recommend middle-bridge(new) killed #1` + `request killed #2`，
+    「推荐」页签为「获取数据失败」空态（页签本身保留，属已知行为）。
+  * 个性化广告弹窗：`block personalized-ads popup (V2 decision)`（每次冷启均命中），
+    UMP 同意弹窗不再出现。
+  * 设置页写链路：拨动开关→`conf_gen` 两次前进（1792774602303→1796221572494→1796221659443）、
+    SP 文件权限保持 `644`；市场在前台恢复即 `moduleSp live override gen=<新代次> keys=12`，
+    冷启读新代次生效。
+  Everything above was driven and captured on the real device (23:21–23:29). Rolling
+  hot-words verified both ways (blocked → empty box; switch off → "千问🔥" shown again;
+  switch on → blocked). Mine/search/detail feeds, search-result ad booth, the UMP ad
+  dialog and the settings write→live-override chain all have hit logs plus screenshots.
+- 开屏广告：视图工厂 `splash.utils.a#h` 在同一市场版本上已有命中记录（该钩子本版未改动）；
+  本次补测期间 Splash 页均 <0.6s 直进主页、服务端未下发开屏素材，数据侧锚点无命中。
+  Splash: the view-factory hook `splash.utils.a#h` already has a live hit on this market
+  version (unchanged in this release); during the re-test no splash material was served
+  (Splash forwarded to MainActivity in under 0.6 s), so the data-path anchors stayed idle.
+- 未触发、未取证：运营活动弹窗（服务端未推）、桌面卡片弹窗（设备「无应用待更新」，
+  需降级装一个旧版应用制造更新项，改动设备应用前需用户同意）、搜索「装机必备」
+  横滑（本次返回的列表不含该条目）。
+  Not triggered: promo dialog (server push absent), widget dialog (no updatable apps;
+  creating one means downgrading a device app — requires user consent), and the
+  must-install strip (absent from the served result list).
+
+---
+
 ## v1.4.11
 versionCode 42 · 合并发布：含从未单独发布的 v1.4.10
 

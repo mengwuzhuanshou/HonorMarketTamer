@@ -82,6 +82,20 @@ public final class PushBlocker {
                             }
                         }
                     });
+            // 【16.1.12.303 适配】顶部横幅入口再漂移：静态 N(TopNotifyPushData)
+            // （jadx 实证：msgCanvas 协程入口；同版本 z 变 3 参协程体，老 1 参钩子落空）。
+            HookUtil.tryHookFlex(cl,
+                    "com.hihonor.appmarket.business.notification.topnotify.TopNotifyManager",
+                    "N", 1, new HookUtil.FlexCallback() {
+                        @Override
+                        public void fire(MethodHookParam param) {
+                            Object a0 = param.args[0];
+                            if (a0 != null && a0.getClass().getName().endsWith("TopNotifyPushData")) {
+                                XposedBridge.log("[HonorMarketTamer] block top-notify(N)");
+                                param.setResult(null);
+                            }
+                        }
+                    });
         }
 
         // 消息中心红点/未读（随 KEY_MSG_CENTER）
@@ -112,6 +126,10 @@ public final class PushBlocker {
             HookUtil.tryHookFlex(cl,
                     "com.hihonor.appmarket.slientcheck.checkupdate.au.UpdateNotifyHandler",
                     "g", 2, HookUtilNull.get());
+            // 【16.1.12.303 适配】UpdateNotifyHandler 类被内联成 defpackage.g4b
+            // （compiled from UpdateNotifyHandler.kt；i(String,String) 与老 g 同体：
+            // action=="UpdateNotification" → 解析 BaseNotifyVO → NotificationModule 发通知）。
+            HookUtil.tryHookFlex(cl, "g4b", "i", 2, HookUtilNull.get());
         }
 
         // 全部系统通知总闸（默认保留；4 参 v 方法）

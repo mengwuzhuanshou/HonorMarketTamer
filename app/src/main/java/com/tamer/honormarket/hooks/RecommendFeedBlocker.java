@@ -63,6 +63,11 @@ public final class RecommendFeedBlocker {
     /** 详情页 inner-detail 预取 → 推荐 LiveData 的桥接协程（jadx 真实类名，全包名唯一） */
     private static final String DETAIL_MIDDLE_BRIDGE =
             "com.hihonor.appmarket.app.details.activity.AppDetailsActivity$requestMiddle$1$1";
+    /** 【16.1.12.303】桥接协程迁到 RecommendDataController（活动职责拆分类） */
+    private static final String DETAIL_MIDDLE_BRIDGE_NEW =
+            "com.hihonor.appmarket.app.details.controller.RecommendDataController$requestMiddle$1$1";
+    private static final String DETAIL_REC_CONTROLLER =
+            "com.hihonor.appmarket.app.details.controller.RecommendDataController";
 
     private static final AtomicInteger sReqBlocked = new AtomicInteger();
     /** 16.1.8.301 起：真实请求核心 n(...) 的命中计数 */
@@ -110,6 +115,7 @@ public final class RecommendFeedBlocker {
         if (sDetailRec) {
             hookDetailRecommend(cl);
             hookDetailMiddleBridge(cl);
+            hookDetailMiddleBridgeNew(cl);
         }
     }
 
@@ -156,7 +162,7 @@ public final class RecommendFeedBlocker {
     private static void hookMineReqCore(final ClassLoader cl) {
         try {
             Class<?> vm = XposedHelpers.findClass(MINE_VM, cl);
-            XposedBridge.hookAllMethods(vm, "n", new XC_MethodHook() {
+            XC_MethodHook reqHook = new XC_MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
                     try {
@@ -172,8 +178,15 @@ public final class RecommendFeedBlocker {
                         XposedBridge.log(TAG + "mine-feed req-core err: " + t);
                     }
                 }
-            });
-            XposedBridge.log(TAG + "RecommendFeedBlocker armed on MarketManageViewModel#n (req core)");
+            };
+            XposedBridge.hookAllMethods(vm, "n", reqHook);
+            // 【16.1.12.303 适配】请求核心再次改名：n(4) → I(MutableLiveData,int,String,
+            // boolean)（private final；jadx 实证 realRequestRecommend 唯一网络出口，
+            // 内部 new MultiAssemblyDataReq("R232") 后 BaseViewModel.request）。
+            // 旧合成桥 o/n 在本版分别是 0/1 参，argc=4 过滤自然落空。
+            XposedBridge.hookAllMethods(vm, "I", reqHook);
+            XposedBridge.log(TAG + "RecommendFeedBlocker armed on MarketManageViewModel "
+                    + "n/I (req core)");
         } catch (Throwable t) {
             XposedBridge.log(TAG + "RecommendFeedBlocker mine-req-core FAILED: " + t);
         }
@@ -220,7 +233,7 @@ public final class RecommendFeedBlocker {
                         }
                         int n = sW1Hit.incrementAndGet();
                         if (n <= 10 || n % 100 == 0) {
-                            XposedBridge.log(TAG + "mine-feed resp-sink(Z1) resp->empty #"
+                            XposedBridge.log(TAG + "mine-feed resp-sink resp->empty #"
                                     + n);
                         }
                     } catch (Throwable t) {
@@ -228,11 +241,15 @@ public final class RecommendFeedBlocker {
                     }
                 }
             };
-            XposedBridge.hookAllMethods(clazz, "Z1", sinkHook);   // 16.1.8.305 真 sink
+            // 【16.1.12.303 适配】汇聚点再次下移：Z1 变 (BaseResp,boolean) 2 参转发壳，
+            // 真 sink 是 private q2(BaseResp,boolean,boolean,boolean)（内部主线程走 s2，
+            // 非主线程 post C0(5 参)；两条路径都消费 args[0]，在 q2 入口替换即全覆盖）。
+            XposedBridge.hookAllMethods(clazz, "q2", sinkHook);   // 16.1.12.303 真 sink
+            XposedBridge.hookAllMethods(clazz, "Z1", sinkHook);   // 16.1.8.305 真 sink（存档）
             XposedBridge.hookAllMethods(clazz, "W1", sinkHook);   // 16.1.8.301 存档
             XposedBridge.hookAllMethods(clazz, "V1", sinkHook);   // 16.1.7 及以前存档
             XposedBridge.log(TAG + "RecommendFeedBlocker armed on MarketManageFragment "
-                    + "Z1/W1/V1 (resp sink, 4-arg BaseResp)");
+                    + "q2/Z1/W1/V1 (resp sink, 4-arg BaseResp)");
         } catch (Throwable t) {
             XposedBridge.log(TAG + "RecommendFeedBlocker mine-resp FAILED: " + t);
         }
@@ -357,7 +374,7 @@ public final class RecommendFeedBlocker {
                 respCls = null;
             }
             final Class<?> baseRespCls = respCls;
-            XposedBridge.hookAllMethods(vm, "o", new XC_MethodHook() {
+            XC_MethodHook srcHook = new XC_MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
                     try {
@@ -383,9 +400,14 @@ public final class RecommendFeedBlocker {
                         XposedBridge.log(TAG + "search-src fallback(null): " + t2);
                     }
                 }
-            });
+            };
+            XposedBridge.hookAllMethods(vm, "o", srcHook);
+            // 【16.1.12.303 适配】请求源头改名：o(6) → p(long,int,int,String,String,
+            // ContinuationImpl)（同为 6 参，jadx 实证内部 execute R008 装配请求，
+            // 失败分支就是 new BaseResp + setErrorCode(-1)，与这里构造的形态一致）。
+            XposedBridge.hookAllMethods(vm, "p", srcHook);
             XposedBridge.log(TAG + "RecommendFeedBlocker armed on "
-                    + "SearchActivationViewModel#o (request source)");
+                    + "SearchActivationViewModel o/p (request source)");
         } catch (Throwable t) {
             XposedBridge.log(TAG + "RecommendFeedBlocker search-source FAILED: " + t);
         }
@@ -418,10 +440,11 @@ public final class RecommendFeedBlocker {
                     }
                 }
             };
+            XposedBridge.hookAllMethods(adapter, "I1", listHook);   // 16.1.12.303 数据入口
             XposedBridge.hookAllMethods(adapter, "y1", listHook);   // 16.1.8.305 数据入口
             XposedBridge.hookAllMethods(adapter, "w1", listHook);   // 16.1.7 及以前存档
             XposedBridge.log(TAG + "RecommendFeedBlocker armed on AssSearchActivationAdapter "
-                    + "y1/w1 (list entry, 2-arg)");
+                    + "I1/y1/w1 (list entry, 2-arg)");
         } catch (Throwable t) {
             XposedBridge.log(TAG + "RecommendFeedBlocker search-adapter FAILED: " + t);
         }
@@ -525,6 +548,50 @@ public final class RecommendFeedBlocker {
                     + "AppDetailsActivity$requestMiddle$1$1");
         } catch (Throwable t) {
             XposedBridge.log(TAG + "RecommendFeedBlocker detail-middle FAILED: " + t);
+        }
+    }
+
+    /**
+     * 【16.1.12.303 适配】桥接协程迁到 RecommendDataController（原 AppDetailsActivity
+     * 的 $requestMiddle$1$1 整类消失）。新类 invokeSuspend 内部：
+     * InnerDetailPreloadManager.a(10s, pkg) → 拿到预取 resp 后
+     * RecommendDataController.b(this$0).getMAppDetailRecommendViewModel().j(resp)
+     * （VM#j = d().setValue(Success(resp))）。整体吞掉 + 补发空成功事件，语义同老钩子。
+     */
+    private static void hookDetailMiddleBridgeNew(final ClassLoader cl) {
+        try {
+            Class<?> bridge = XposedHelpers.findClass(DETAIL_MIDDLE_BRIDGE_NEW, cl);
+            final Class<?> controllerCls = XposedHelpers.findClass(DETAIL_REC_CONTROLLER, cl);
+            XposedBridge.hookAllMethods(bridge, "invokeSuspend", new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    try {
+                        param.setResult(null);
+                        Object controller = XposedHelpers.getObjectField(
+                                param.thisObject, "this$0");
+                        Object activity = XposedHelpers.callStaticMethod(
+                                controllerCls, "b", controller);
+                        if (activity != null) {
+                            Object vm = XposedHelpers.callMethod(activity,
+                                    "getMAppDetailRecommendViewModel");
+                            if (vm != null) {
+                                postEmptySuccess(cl, vm);
+                            }
+                        }
+                        int n = sDetailRecBlocked.incrementAndGet();
+                        if (n <= 10 || n % 50 == 0) {
+                            XposedBridge.log(TAG + "detail-recommend middle-bridge(new) killed #"
+                                    + n);
+                        }
+                    } catch (Throwable t2) {
+                        XposedBridge.log(TAG + "detail-bridge(new) err: " + t2);
+                    }
+                }
+            });
+            XposedBridge.log(TAG + "RecommendFeedBlocker armed on "
+                    + "RecommendDataController$requestMiddle$1$1");
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + "RecommendFeedBlocker detail-middle-new FAILED: " + t);
         }
     }
 

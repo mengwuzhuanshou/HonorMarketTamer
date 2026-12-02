@@ -97,6 +97,27 @@ public final class ConfigRelay {
                 deliver(param.args != null && param.args.length > 0 ? param.args[0] : null);
             }
         });
+        // 【16.1.12.303 适配】Splash/MainActivity 不再覆写 onNewIntent（tryHookFlex 日志
+        // 报 MISSING），warm 重投递改挂 Activity 基类兜底：仅当实例类恰为市场
+        // launcher / MainActivity 时处理，其它 Activity 的 onNewIntent 原样放行。
+        HookUtil.tryHook(cl, "android.app.Activity", "onNewIntent",
+                new Object[]{"android.content.Intent"},
+                new de.robv.android.xposed.XC_MethodHook() {
+                    @Override
+                    protected void beforeHookedMethod(
+                            de.robv.android.xposed.XC_MethodHook.MethodHookParam param) {
+                        Object act = param.thisObject;
+                        if (act == null) return;
+                        String cls = act.getClass().getName();
+                        if (!TamerConfig.LAUNCHER_CLASS.equals(cls)
+                                && !TamerConfig.MAIN_ACTIVITY_CLASS.equals(cls)) {
+                            return;
+                        }
+                        TamerConfig.refreshFromModuleSp(sActiveCfg);
+                        deliver(param.args != null && param.args.length > 0
+                                ? param.args[0] : null);
+                    }
+                });
         // ===== warm 主触发点（v1.4.6）=====
         // 市场已运行、用户拨完开关再打开市场时，任何 Activity 进前台都会触发
         // onResume——此刻直读设置页权威 SP（apexdata 644）并代次比较覆盖本进程

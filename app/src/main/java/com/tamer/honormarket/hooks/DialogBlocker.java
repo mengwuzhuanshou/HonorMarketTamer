@@ -19,6 +19,16 @@ public final class DialogBlocker {
         if (cfg.get(com.tamer.honormarket.TamerConfig.KEY_OP_DIALOG,
                     com.tamer.honormarket.TamerConfig.defaultValueOf(
                             com.tamer.honormarket.TamerConfig.KEY_OP_DIALOG))) {
+            // 【16.1.12.303 适配】显示入口再漂移：q0(FragmentActivity,OperationVO,Runnable)
+            // （jadx OperationDialog.q0 即 show 入口；本版 j0/i0 均已变 2 参点击处理）。
+            HookUtil.tryHookFlex(cl, "com.hihonor.appmarket.operation.ui.OperationDialog",
+                    "q0", 3, new HookUtil.FlexCallback() {
+                        @Override
+                        public void fire(MethodHookParam param) {
+                            XposedBridge.log("[HonorMarketTamer] block OperationDialog.q0 (show)");
+                            param.setResult(null);
+                        }
+                    });
             // 【16.1.10.301 适配】显示入口再漂移：k0(FragmentActivity,OperationVO,Runnable)。
             // 本版 OperationDialog 里 j0 已变成 j0(int,View)（2 参），i0 变成 0 参 getter，
             // 只有 k0(3) 是真正的 show 入口。老 j0/i0(3) 钩子保留作老版本兼容。
@@ -96,6 +106,8 @@ public final class DialogBlocker {
             // 【16.1.10.301 适配】本版 c0 变成 1 参（c0(FragmentActivity)），真正落点是
             // show(FragmentManager,String) 与 e0(FragmentManager,String) 两个 2 参 final
             // 方法：WidgetCardDialogDelegate / MainFrameFragment 都直接调 e0。
+            // 【16.1.12.303 适配】e0 变 0 参（内部收尾），实际提交走 show 或 l0
+            // （MainFrameFragment.X2 弹桌面卡片用 AddWidgetDialogFragment#l0，l0 不经 show）。
             // 只按 thisObject 的实际类名命中这两类弹窗，不碰协议等其它 Uikit 弹窗。
             try {
                 Class<?> baseDialog = XposedHelpers.findClass(BASE_UIKIT_DIALOG, cl);
@@ -109,10 +121,38 @@ public final class DialogBlocker {
                 };
                 XposedBridge.hookAllMethods(baseDialog, "show", showSink);
                 XposedBridge.hookAllMethods(baseDialog, "e0", showSink);
+                XposedBridge.hookAllMethods(baseDialog, "l0", showSink);
                 XposedBridge.log("[HonorMarketTamer] widget/pers-ad dialog armed on "
-                        + "BaseUikitDialogFragment show/e0 (argc=2)");
+                        + "BaseUikitDialogFragment show/e0/l0 (argc=2)");
             } catch (Throwable t) {
                 XposedBridge.log("[HonorMarketTamer] widget/pers-ad dialog hook FAILED: " + t);
+            }
+
+            if (persAd) {
+                // 【16.1.12.303 适配】个性化广告弹窗改成 Google UMP 同意弹窗：
+                // PersonalizedAdsDialogFragment 整类删除、无同名替代；弹窗决策收口在
+                // MainFrameFragmentTemp#V2(String,String,String)→kotlin.Pair<Boolean,Boolean>
+                // （checkPersonalizedAdsInfo$2 / checkPersonalizedAdsForHomePage$3 依据
+                // getFirst() 决定是否 Q2→showUmpConsentDialog）。把决策替换成
+                // (false,false)（与该方法自身"无需弹窗"分支同形）即等效不弹。
+                HookUtil.tryHookFlex(cl,
+                        "com.hihonor.appmarket.main.frame.fragments.MainFrameFragmentTemp",
+                        "V2", 3, new HookUtil.FlexCallback() {
+                            @Override
+                            public void fire(MethodHookParam param) {
+                                try {
+                                    Class<?> pairCls = XposedHelpers.findClass("kotlin.Pair", cl);
+                                    Object pair = pairCls
+                                            .getConstructor(Object.class, Object.class)
+                                            .newInstance(Boolean.FALSE, Boolean.FALSE);
+                                    param.setResult(pair);
+                                    XposedBridge.log("[HonorMarketTamer] "
+                                            + "block personalized-ads popup (V2 decision)");
+                                } catch (Throwable t) {
+                                    XposedBridge.log("[HonorMarketTamer] pers-ad V2 err: " + t);
+                                }
+                            }
+                        });
             }
         }
     }
