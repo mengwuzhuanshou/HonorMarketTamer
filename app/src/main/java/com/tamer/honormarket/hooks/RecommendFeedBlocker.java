@@ -52,8 +52,16 @@ public final class RecommendFeedBlocker {
             "com.hihonor.appmarket.search.adapter.AssSearchActivationAdapter";
     private static final String UPDATE_ACT =
             "com.hihonor.appmarket.appupdate.UpdateManagerActivity";
-    private static final String UPDATE_DISCOVER =
-            "com.hihonor.appmarket.appupdate.adapter.DiscoverMoreAdapter";
+    /**
+     * 更新页「发现更多精彩内容」适配器。16.1.13.301 起它不再是内嵌类，而是被提成
+     * 顶层默认包类 fo4（smali_classes2/fo4.smali 第 3 行 .source "DiscoverMoreAdapter.kt"
+     * 实证，父类 RecyclerView$Adapter，getItemCount()I 在 :238）。单字母名易撞车，
+     * 故按候选顺序取第一个能找到的，实际类名会打进 armed 日志。
+     */
+    private static final String[] UPDATE_DISCOVER_CANDIDATES = {
+            "fo4",                                                              // 16.1.13.301
+            "com.hihonor.appmarket.appupdate.adapter.DiscoverMoreAdapter",      // 16.1.12.303
+    };
     /** 搜索发现页请求源头 VM（首屏+加载更多共用唯一网络出口 o(...)） */
     private static final String SEARCH_VM =
             "com.hihonor.appmarket.search.model.SearchActivationViewModel";
@@ -185,8 +193,14 @@ public final class RecommendFeedBlocker {
             // 内部 new MultiAssemblyDataReq("R232") 后 BaseViewModel.request）。
             // 旧合成桥 o/n 在本版分别是 0/1 参，argc=4 过滤自然落空。
             XposedBridge.hookAllMethods(vm, "I", reqHook);
+            // 【16.1.13.301 适配】请求核心又改名：I(4) → K(wg9LiveData,int,String,boolean)。
+            // 本版 I 只剩 I(BaseResp) 1 参（预加载结果注入LiveData），argc=4 过滤落空。
+            // 注意：本版新增 AB 灰度 MineRecommendPreloadManager 自带一条 R232 请求、
+            // 绕过 K，其数据经 I(BaseResp)→LiveData→observer 进 sink，故 hookMineResp
+            // 的 sink 钩子是必须项，不能只靠请求源头。
+            XposedBridge.hookAllMethods(vm, "K", reqHook);
             XposedBridge.log(TAG + "RecommendFeedBlocker armed on MarketManageViewModel "
-                    + "n/I (req core)");
+                    + "n/I/K (req core)");
         } catch (Throwable t) {
             XposedBridge.log(TAG + "RecommendFeedBlocker mine-req-core FAILED: " + t);
         }
@@ -248,8 +262,14 @@ public final class RecommendFeedBlocker {
             XposedBridge.hookAllMethods(clazz, "Z1", sinkHook);   // 16.1.8.305 真 sink（存档）
             XposedBridge.hookAllMethods(clazz, "W1", sinkHook);   // 16.1.8.301 存档
             XposedBridge.hookAllMethods(clazz, "V1", sinkHook);   // 16.1.7 及以前存档
+            // 【16.1.13.301 适配】q2/Z1/W1/V1 全部消失，汇聚点改用真名方法
+            // setRecommendResponseData(BaseResp,boolean,boolean,boolean)（private final），
+            // 内部转 setRecommendResponseDataInternal 同签名；两者都消费 args[0]，
+            // 都挂上以覆盖网络/缓存/预加载三条上游（预加载管理器绕过请求核心 K）。
+            XposedBridge.hookAllMethods(clazz, "setRecommendResponseData", sinkHook);
+            XposedBridge.hookAllMethods(clazz, "setRecommendResponseDataInternal", sinkHook);
             XposedBridge.log(TAG + "RecommendFeedBlocker armed on MarketManageFragment "
-                    + "q2/Z1/W1/V1 (resp sink, 4-arg BaseResp)");
+                    + "q2/Z1/W1/V1/setRecommendResponseData (resp sink, 4-arg BaseResp)");
         } catch (Throwable t) {
             XposedBridge.log(TAG + "RecommendFeedBlocker mine-resp FAILED: " + t);
         }
@@ -328,11 +348,11 @@ public final class RecommendFeedBlocker {
         }
     }
 
-    /** 搜索发现页 A1（保留，双保险） */
+    /** 搜索发现页 setActiveData（保留 A1 作老版本存档，双保险） */
     private static void hookSearch(final ClassLoader cl) {
         try {
             Class<?> clazz = XposedHelpers.findClass(SEARCH_FRAG, cl);
-            XposedBridge.hookAllMethods(clazz, "A1", new XC_MethodHook() {
+            XC_MethodHook listNull = new XC_MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
                     try {
@@ -340,7 +360,7 @@ public final class RecommendFeedBlocker {
                             param.args[0] = null;
                             int n = sA1Hit.incrementAndGet();
                             if (n <= 5 || n % 100 == 0) {
-                                XposedBridge.log(TAG + "feed-block search A1 list->null #"
+                                XposedBridge.log(TAG + "feed-block search list->null #"
                                         + n);
                             }
                         }
@@ -348,8 +368,14 @@ public final class RecommendFeedBlocker {
                         XposedBridge.log(TAG + "feed-block search err: " + t);
                     }
                 }
-            });
-            XposedBridge.log(TAG + "RecommendFeedBlocker armed on SearchActivationFragment#A1");
+            };
+            XposedBridge.hookAllMethods(clazz, "A1", listNull);   // 16.1.12.303 存档
+            // 【16.1.13.301 适配】A1 改名回真名 setActiveData(CopyOnWriteArrayList,
+            // AdReqInfo,boolean,Integer)（private final，仍 4 参）。方法体开头就是
+            // if-eqz p1 → cond_16，置 null 走它自己的空列表分支，不会 NPE。
+            XposedBridge.hookAllMethods(clazz, "setActiveData", listNull);
+            XposedBridge.log(TAG + "RecommendFeedBlocker armed on SearchActivationFragment "
+                    + "setActiveData/A1");
         } catch (Throwable t) {
             XposedBridge.log(TAG + "RecommendFeedBlocker search FAILED: " + t);
         }
@@ -406,8 +432,12 @@ public final class RecommendFeedBlocker {
             // ContinuationImpl)（同为 6 参，jadx 实证内部 execute R008 装配请求，
             // 失败分支就是 new BaseResp + setErrorCode(-1)，与这里构造的形态一致）。
             XposedBridge.hookAllMethods(vm, "p", srcHook);
+            // 【16.1.13.301 适配】请求源头再改名：p(6) → q(long,int,int,String,String,
+            // ContinuationImpl)（本版 p 只剩 p()J 一个 getter）。q 内部有异步分支
+            // （u1.y()→r(8参)），但 before-hook 的 setResult 对两条分支都短路。
+            XposedBridge.hookAllMethods(vm, "q", srcHook);
             XposedBridge.log(TAG + "RecommendFeedBlocker armed on "
-                    + "SearchActivationViewModel o/p (request source)");
+                    + "SearchActivationViewModel o/p/q (request source)");
         } catch (Throwable t) {
             XposedBridge.log(TAG + "RecommendFeedBlocker search-source FAILED: " + t);
         }
@@ -443,8 +473,12 @@ public final class RecommendFeedBlocker {
             XposedBridge.hookAllMethods(adapter, "I1", listHook);   // 16.1.12.303 数据入口
             XposedBridge.hookAllMethods(adapter, "y1", listHook);   // 16.1.8.305 数据入口
             XposedBridge.hookAllMethods(adapter, "w1", listHook);   // 16.1.7 及以前存档
+            // 【16.1.13.301 适配】数据入口再改名：I1(List,boolean) → N1(List,boolean)
+            // （@Nullable List<BaseAssInfo>，内部 null 安全并追加 RefreshLoadMoreInfo）。
+            // 本版 I1 只剩 I1(int) 创建 ViewHolder，2 参过滤自然落空。
+            XposedBridge.hookAllMethods(adapter, "N1", listHook);
             XposedBridge.log(TAG + "RecommendFeedBlocker armed on AssSearchActivationAdapter "
-                    + "I1/y1/w1 (list entry, 2-arg)");
+                    + "N1/I1/y1/w1 (list entry, 2-arg)");
         } catch (Throwable t) {
             XposedBridge.log(TAG + "RecommendFeedBlocker search-adapter FAILED: " + t);
         }
@@ -598,23 +632,35 @@ public final class RecommendFeedBlocker {
     /** 更新页「发现更多精彩内容」入口卡：独立单条目适配器，条目数直接归零 */
     private static void hookUpdateDiscover(final ClassLoader cl) {
         try {
-            Class<?> dm = XposedHelpers.findClass(UPDATE_DISCOVER, cl);
-            XposedBridge.hookAllMethods(dm, "getItemCount", new XC_MethodHook() {
+            Class<?> dm = null;
+            for (int i = 0; i < UPDATE_DISCOVER_CANDIDATES.length; i++) {
+                try {
+                    dm = XposedHelpers.findClass(UPDATE_DISCOVER_CANDIDATES[i], cl);
+                    break;
+                } catch (Throwable ignored) { }
+            }
+            if (dm == null) {
+                XposedBridge.log(TAG + "RecommendFeedBlocker update-discover FAILED: "
+                        + "no DiscoverMoreAdapter class");
+                return;
+            }
+            int n = XposedBridge.hookAllMethods(dm, "getItemCount", new XC_MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
                     try {
                         if (!Integer.valueOf(0).equals(param.getResult())) {
                             param.setResult(Integer.valueOf(0));
-                            int n = sDiscoverHit.incrementAndGet();
-                            if (n <= 5 || n % 100 == 0) {
+                            int c = sDiscoverHit.incrementAndGet();
+                            if (c <= 5 || c % 100 == 0) {
                                 XposedBridge.log(TAG + "feed-block update discover-more card #"
-                                        + n);
+                                        + c);
                             }
                         }
                     } catch (Throwable ignored) { }
                 }
-            });
-            XposedBridge.log(TAG + "RecommendFeedBlocker armed on DiscoverMoreAdapter");
+            }).size();
+            XposedBridge.log(TAG + "RecommendFeedBlocker armed on " + dm.getName()
+                    + " getItemCount #" + n);
         } catch (Throwable t) {
             XposedBridge.log(TAG + "RecommendFeedBlocker update-discover FAILED: " + t);
         }

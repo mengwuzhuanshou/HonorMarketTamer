@@ -14,11 +14,25 @@ public final class DialogBlocker {
             "com.hihonor.appmarket.dialog.personalizedads.PersonalizedAdsDialogFragment";
     private static final String BASE_UIKIT_DIALOG =
             "com.hihonor.appmarket.widgets.dialog.BaseUikitDialogFragment";
+    private static final String MAIN_FRAME_TEMP =
+            "com.hihonor.appmarket.main.frame.fragments.MainFrameFragmentTemp";
 
     public static void hook(final ClassLoader cl, final com.tamer.honormarket.TamerConfig cfg) {
         if (cfg.get(com.tamer.honormarket.TamerConfig.KEY_OP_DIALOG,
                     com.tamer.honormarket.TamerConfig.defaultValueOf(
                             com.tamer.honormarket.TamerConfig.KEY_OP_DIALOG))) {
+            // 【16.1.13.301 适配】OperationDialog 整体反混淆：q0/k0/j0/i0 全部消失，
+            // show 入口变回真名 show(FragmentActivity,OperationVO,Runnable)（3 参，
+            // 与老 q0 签名逐字同形；调用方 MainFrameFragment 及其 reShowOperationDialog$2）。
+            // 下面四个老钩子原样保留作老版本存档（新版无声明方法 → MISSING 日志，无害）。
+            HookUtil.tryHookFlex(cl, "com.hihonor.appmarket.operation.ui.OperationDialog",
+                    "show", 3, new HookUtil.FlexCallback() {
+                        @Override
+                        public void fire(MethodHookParam param) {
+                            XposedBridge.log("[HonorMarketTamer] block OperationDialog.show");
+                            param.setResult(null);
+                        }
+                    });
             // 【16.1.12.303 适配】显示入口再漂移：q0(FragmentActivity,OperationVO,Runnable)
             // （jadx OperationDialog.q0 即 show 入口；本版 j0/i0 均已变 2 参点击处理）。
             HookUtil.tryHookFlex(cl, "com.hihonor.appmarket.operation.ui.OperationDialog",
@@ -119,11 +133,21 @@ public final class DialogBlocker {
                         }
                     }
                 };
-                XposedBridge.hookAllMethods(baseDialog, "show", showSink);
-                XposedBridge.hookAllMethods(baseDialog, "e0", showSink);
-                XposedBridge.hookAllMethods(baseDialog, "l0", showSink);
+                // 【16.1.13.301 适配】BaseUikitDialogFragment 也反混淆了：e0 消失，
+                // l0 改名 showByCommitNowAllowingStateLoss(FragmentManager,String)（2 参，
+                // 方法体与老 l0 同形）；show 拆成三个重载——show(FragmentActivity) 1 参、
+                // show(FragmentActivity,String) 2 参、show(FragmentManager,String) 2 参，
+                // 前两个逐级委托到第三个，所以 2 参过滤仍能全覆盖。
+                // 桌面卡片提交路径（WidgetCardDelegate → AddWidgetDialogFragment）走的是
+                // 改名后的那个，不挂上就会整条漏掉。
+                int nShow = XposedBridge.hookAllMethods(baseDialog, "show", showSink).size();
+                int nE0 = XposedBridge.hookAllMethods(baseDialog, "e0", showSink).size();
+                int nL0 = XposedBridge.hookAllMethods(baseDialog, "l0", showSink).size();
+                int nCommit = XposedBridge.hookAllMethods(baseDialog,
+                        "showByCommitNowAllowingStateLoss", showSink).size();
                 XposedBridge.log("[HonorMarketTamer] widget/pers-ad dialog armed on "
-                        + "BaseUikitDialogFragment show/e0/l0 (argc=2)");
+                        + "BaseUikitDialogFragment show=" + nShow + " e0=" + nE0
+                        + " l0=" + nL0 + " commitNow=" + nCommit + " (argc=2)");
             } catch (Throwable t) {
                 XposedBridge.log("[HonorMarketTamer] widget/pers-ad dialog hook FAILED: " + t);
             }
@@ -135,24 +159,29 @@ public final class DialogBlocker {
                 // （checkPersonalizedAdsInfo$2 / checkPersonalizedAdsForHomePage$3 依据
                 // getFirst() 决定是否 Q2→showUmpConsentDialog）。把决策替换成
                 // (false,false)（与该方法自身"无需弹窗"分支同形）即等效不弹。
-                HookUtil.tryHookFlex(cl,
-                        "com.hihonor.appmarket.main.frame.fragments.MainFrameFragmentTemp",
-                        "V2", 3, new HookUtil.FlexCallback() {
-                            @Override
-                            public void fire(MethodHookParam param) {
-                                try {
-                                    Class<?> pairCls = XposedHelpers.findClass("kotlin.Pair", cl);
-                                    Object pair = pairCls
-                                            .getConstructor(Object.class, Object.class)
-                                            .newInstance(Boolean.FALSE, Boolean.FALSE);
-                                    param.setResult(pair);
-                                    XposedBridge.log("[HonorMarketTamer] "
-                                            + "block personalized-ads popup (V2 decision)");
-                                } catch (Throwable t) {
-                                    XposedBridge.log("[HonorMarketTamer] pers-ad V2 err: " + t);
-                                }
-                            }
-                        });
+                // 【16.1.13.301 适配】V2 改名 tryShowPersonalizedAdsDialog(String,String,String)，
+                // 仍 3 参、仍返回 Pair，调用点仍是那两处决策站；从 static 变实例方法，
+                // Xposed 看到的 param.args 不变。两个名字都挂，日志按实际命中的方法名区分。
+                HookUtil.FlexCallback persAdBlock = new HookUtil.FlexCallback() {
+                    @Override
+                    public void fire(MethodHookParam param) {
+                        try {
+                            Class<?> pairCls = XposedHelpers.findClass("kotlin.Pair", cl);
+                            Object pair = pairCls
+                                    .getConstructor(Object.class, Object.class)
+                                    .newInstance(Boolean.FALSE, Boolean.FALSE);
+                            param.setResult(pair);
+                            XposedBridge.log("[HonorMarketTamer] "
+                                    + "block personalized-ads popup ("
+                                    + param.method.getName() + " decision)");
+                        } catch (Throwable t) {
+                            XposedBridge.log("[HonorMarketTamer] pers-ad decision err: " + t);
+                        }
+                    }
+                };
+                HookUtil.tryHookFlex(cl, MAIN_FRAME_TEMP,
+                        "tryShowPersonalizedAdsDialog", 3, persAdBlock);
+                HookUtil.tryHookFlex(cl, MAIN_FRAME_TEMP, "V2", 3, persAdBlock);
             }
         }
     }

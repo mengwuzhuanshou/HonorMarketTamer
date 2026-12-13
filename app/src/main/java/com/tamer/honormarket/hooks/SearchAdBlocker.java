@@ -90,17 +90,26 @@ public final class SearchAdBlocker {
                 }
             };
 
-            XposedBridge.hookAllMethods(adapterCls, "G1", sink);   // 16.1.12.303 首屏
-            XposedBridge.hookAllMethods(adapterCls, "O0", sink);   // 16.1.12.303 加载更多
-            XposedBridge.hookAllMethods(adapterCls, "w1", sink);   // 首屏（老版本）
-            XposedBridge.hookAllMethods(adapterCls, "G0", sink);   // 加载更多（老版本）
+            // 【16.1.13.301 适配】AssSearchResultAdapter 的 G1/O0/w1/G0 全部消失，
+            // 首屏改 L1(List,boolean)、加载更多改 T0(List,boolean)；父类 CommAssAdapter
+            // 的 I0 消失、N0(List) 未变、新增 S0(List)（合并路径，T0 内部走它）。
+            // 已核实 AssSearchResultAdapter 没有覆写 N0/S0，挂父类有效；
+            // sink 回调本身不看 arity，只认 args[0] 是 List 且 thisObject 是搜索结果适配器。
+            int n1 = XposedBridge.hookAllMethods(adapterCls, "L1", sink).size();
+            int n2 = XposedBridge.hookAllMethods(adapterCls, "T0", sink).size();
+            int n3 = XposedBridge.hookAllMethods(adapterCls, "G1", sink).size();
+            int n4 = XposedBridge.hookAllMethods(adapterCls, "O0", sink).size();
+            int n5 = XposedBridge.hookAllMethods(adapterCls, "w1", sink).size();
+            int n6 = XposedBridge.hookAllMethods(adapterCls, "G0", sink).size();
             Class<?> comm = XposedHelpers.findClass(COMM_ASS_ADAPTER, cl);
-            XposedBridge.hookAllMethods(comm, "I0", sink);         // 16.1.12.303 重建（父类，scoped）
-            XposedBridge.hookAllMethods(comm, "N0", sink);         // 16.1.12.303 重建（父类，scoped）
-            XposedBridge.hookAllMethods(comm, "A0", sink);         // 老版本重建路径（父类，scoped）
-            XposedBridge.log(TAG + "SearchAdBlocker armed on AssSearchResultAdapter"
-                    + " G1/O0/w1/G0 + CommAssAdapter I0/N0/A0(scoped) booth=" + sAdBooth
-                    + " must=" + sMust);
+            int n7 = XposedBridge.hookAllMethods(comm, "N0", sink).size();
+            int n8 = XposedBridge.hookAllMethods(comm, "S0", sink).size();
+            int n9 = XposedBridge.hookAllMethods(comm, "I0", sink).size();
+            int n10 = XposedBridge.hookAllMethods(comm, "A0", sink).size();
+            XposedBridge.log(TAG + "SearchAdBlocker armed: adapter L1=" + n1 + " T0=" + n2
+                    + " G1=" + n3 + " O0=" + n4 + " w1=" + n5 + " G0=" + n6
+                    + " | comm N0=" + n7 + " S0=" + n8 + " I0=" + n9 + " A0=" + n10
+                    + " (scoped) booth=" + sAdBooth + " must=" + sMust);
         } catch (Throwable t) {
             XposedBridge.log(TAG + "SearchAdBlocker FAILED: " + t);
         }

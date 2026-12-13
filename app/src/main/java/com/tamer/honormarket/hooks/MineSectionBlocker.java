@@ -14,8 +14,9 @@ import de.robv.android.xposed.XposedHelpers;
  * 「我的」页板块屏蔽（MarketManageFragment / MarketManageTopAdapter）：
  *
  * 结构化部分（稳定锚点，全名类）：
- *  - MarketManageTopAdapter#onBindViewHolder 两个重载 + e0 兜底：
- *    viewType=2009/2010（16.1.12.303 的 AppManage 合体卡，MineAppManageV2 布局）
+ *  - MarketManageTopAdapter#onBindViewHolder 两个重载 + e0 兜底
+ *    （16.1.13.301 起该类混淆为 mine.adapter.a，viewType 与资源 id 未变）：
+ *    viewType=2009/2010（AppManage 合体卡，MineAppManageV2/V3 布局）
  *    内隐藏 clean_up_view / safety_check_view / install / uninstall 子卡；
  *    viewType=2007（旧版 CoreTools 卡）内隐藏 clean_up_view / safety_check_view；
  *    viewType=2004（常用服务卡）整卡隐藏。应用更新卡(app_update_card)永不动。
@@ -31,8 +32,16 @@ import de.robv.android.xposed.XposedHelpers;
  */
 public final class MineSectionBlocker {
     private static final String TAG = "[HonorMarketTamer] ";
-    private static final String ADAPTER_CLS =
-            "com.hihonor.appmarket.mine.adapter.MarketManageTopAdapter";
+    /**
+     * 16.1.13.301 起 MarketManageTopAdapter 被混淆成单字母类名 a（jadx 实证
+     * "compiled from: MarketManageTopAdapter.kt"，viewType 2004/2007/2009/2010
+     * 与全部子卡资源 id 均未变）。单字母名易撞车，故按候选顺序取第一个能找到的，
+     * 并把实际绑定的类名与命中方法数打进日志，避免"挂上了但没命中"的静默失效。
+     */
+    private static final String[] ADAPTER_CANDIDATES = {
+            "com.hihonor.appmarket.mine.adapter.a",                      // 16.1.13.301
+            "com.hihonor.appmarket.mine.adapter.MarketManageTopAdapter", // 16.1.12.303
+    };
     private static final String FRAGMENT_CLS =
             "com.hihonor.appmarket.mine.MarketManageFragment";
     private static final String TARGET_PKG = "com.hihonor.appmarket";
@@ -88,7 +97,17 @@ public final class MineSectionBlocker {
             return;
         }
         try {
-            Class<?> adapter = XposedHelpers.findClass(ADAPTER_CLS, cl);
+            Class<?> adapter = null;
+            for (int i = 0; i < ADAPTER_CANDIDATES.length; i++) {
+                try {
+                    adapter = XposedHelpers.findClass(ADAPTER_CANDIDATES[i], cl);
+                    break;
+                } catch (Throwable ignored) { }
+            }
+            if (adapter == null) {
+                XposedBridge.log(TAG + "mine hookBind FAILED: no adapter class found");
+                return;
+            }
             XC_MethodHook after = new XC_MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
@@ -97,10 +116,11 @@ public final class MineSectionBlocker {
                     } catch (Throwable ignored) { }
                 }
             };
-            // 两个 onBindViewHolder 重载都挂；e0 是 2 参重载的落点，一并挂上做双保险
-            XposedBridge.hookAllMethods(adapter, "onBindViewHolder", after);
-            XposedBridge.hookAllMethods(adapter, "e0", after);
-            XposedBridge.log(TAG + "hooked MarketManageTopAdapter bind hooks");
+            // 两个 onBindViewHolder 重载都挂（16.1.13.301 是 2 参 bridge + 3 参带 payloads）；
+            // e0 是老版本 2 参重载的落点，新版已不存在，挂不上即自然落空。
+            int n = XposedBridge.hookAllMethods(adapter, "onBindViewHolder", after).size();
+            n += XposedBridge.hookAllMethods(adapter, "e0", after).size();
+            XposedBridge.log(TAG + "hooked " + adapter.getName() + " bind hooks #" + n);
         } catch (Throwable t) {
             XposedBridge.log(TAG + "mine hookBind FAILED: " + t);
         }

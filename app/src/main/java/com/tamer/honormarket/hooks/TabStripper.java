@@ -25,8 +25,29 @@ import de.robv.android.xposed.XposedHelpers;
  */
 public final class TabStripper {
 
+    /**
+     * 底栏 Tab 交付点回调的候选类名。16.1.13.301 把内部类字母从 $a 挪到 $d；
+     * 但老版本（16.1.12.303）的 $d 是另一个 4 方法回调（a(I,Object)/b(Object)/c()），
+     * 所以不能只按"类存在且非空"挑，必须确认它真有 6 参的 d() 交付点。
+     */
+    private static final String[] CB_CANDIDATES = {
+            "com.hihonor.appmarket.main.frame.fragments.MainFrameFragmentTemp$d", // 16.1.13.301
+            "com.hihonor.appmarket.main.frame.fragments.MainFrameFragmentTemp$a", // 16.1.12.303
+    };
+
     private static volatile boolean sInventoryLogged = false;
     private static volatile boolean sBoundHooks = false;
+
+    /** 该回调类是否带六参并行数组交付点 d(...) */
+    private static boolean hasTabDelivery(java.lang.Class<?> c) {
+        java.lang.reflect.Method[] ms = c.getDeclaredMethods();
+        for (int i = 0; i < ms.length; i++) {
+            if ("d".equals(ms[i].getName()) && ms[i].getParameterTypes().length == 6) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     public static void hook(final ClassLoader cl, final com.tamer.honormarket.TamerConfig cfg) {
         final TabRules rules = new TabRules(cfg);
@@ -55,17 +76,29 @@ public final class TabStripper {
                 }
             }
         };
-        // 锚点：fb5.a 的唯一实现者（全名类，无同名冲突）。
-        // 其 d(uf3,List,AL,AL,int[],AL) 是菜单/Fragment/统计并行数组的统一交付点，
+        // 锚点：FrameInfoBO 回调的唯一实现者（全名类，无同名冲突）。
+        // 其 d(FrameInfoBO,List,AL,AL,int[],AL) 是菜单/Fragment/统计并行数组的统一交付点，
         // 在此做“同索引一致删除”，天然保持所有下游对齐；g 菜单、i 默认索引配合修正。
-        java.lang.Class<?> cbCls;
-        try {
-            cbCls = XposedHelpers.findClass(
-                    "com.hihonor.appmarket.main.frame.fragments.MainFrameFragmentTemp$a", cl);
-        } catch (Throwable t) {
-            XposedBridge.log("[HonorMarketTamer] anchor class not found: " + t);
+        // 16.1.13.301：内部类字母从 $a 挪到 $d（$a 仍是同一个 EnclosingClass 名但已空壳，
+        // 0 个方法——挂上去会"armed 但永不命中"）；接口 fe7$a → p29$a，
+        // FrameInfoBO 类 dy4 → a66（均实证 compiled from FrameInfoBO.kt），
+        // d/g 的 arity 与语义未变，args[0] 仍是 FrameInfoBO。
+        java.lang.Class<?> cbCls = null;
+        for (int i = 0; i < CB_CANDIDATES.length; i++) {
+            try {
+                java.lang.Class<?> c = XposedHelpers.findClass(CB_CANDIDATES[i], cl);
+                if (hasTabDelivery(c)) {
+                    cbCls = c;
+                    break;
+                }
+            } catch (Throwable ignored) { }
+        }
+        if (cbCls == null) {
+            XposedBridge.log("[HonorMarketTamer] anchor class not found: "
+                    + "MainFrameFragmentTemp$a/$d (no 6-arg d())");
             return;
         }
+        XposedBridge.log("[HonorMarketTamer] tab anchor = " + cbCls.getName());
 
         // d(...)：六参并行数组一致删除
         XC_MethodHook dHook = new XC_MethodHook() {
@@ -124,9 +157,9 @@ public final class TabStripper {
                 }
             }
         };
-        XposedBridge.hookAllMethods(cbCls, "d", dHook);
+        int nD = XposedBridge.hookAllMethods(cbCls, "d", dHook).size();
 
-        // g(uf3, List)：底栏菜单列表，原地过滤；并借 args[0] 绑定真实 FrameInfoBO 读写钩子
+        // g(FrameInfoBO, List)：底栏菜单列表，原地过滤；并借 args[0] 绑定真实 FrameInfoBO 读写钩子
         XC_MethodHook gHook = new XC_MethodHook() {
             @Override
             protected void beforeHookedMethod(MethodHookParam param) {
@@ -152,9 +185,10 @@ public final class TabStripper {
                 }
             }
         };
-        XposedBridge.hookAllMethods(cbCls, "g", gHook);
+        int nG = XposedBridge.hookAllMethods(cbCls, "g", gHook).size();
 
-        // i(int defaultIdx, ...)：默认选中索引，按删除后的规模收敛
+        // i(int defaultIdx, String, boolean)：默认选中索引，按删除后的规模收敛
+        // （16.1.12.303 起就是 3 参，hookAllMethods 不看 arity，回调只读 args[0]）
         XC_MethodHook iHook = new XC_MethodHook() {
             @Override
             protected void beforeHookedMethod(MethodHookParam param) {
@@ -174,9 +208,10 @@ public final class TabStripper {
                 }
             }
         };
-        XposedBridge.hookAllMethods(cbCls, "i", iHook);
+        int nI = XposedBridge.hookAllMethods(cbCls, "i", iHook).size();
 
-        XposedBridge.log("[HonorMarketTamer] anchored on MainFrameFragmentTemp$a");
+        XposedBridge.log("[HonorMarketTamer] anchored on " + cbCls.getName()
+                + " d=" + nD + " g=" + nG + " i=" + nI);
     }
 
     private static final java.util.concurrent.atomic.AtomicInteger sKeptCount =
