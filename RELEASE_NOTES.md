@@ -84,7 +84,7 @@ versionCode 45
     对应事件（标记已读/清空路径）未触发，属正常；同窗口 `block activity:
     com.hihonor.appmarket.msgcenterview.MsgCenterActivityV2` 即该键的页面级拦截语义。
     设备 SP 启用方式：直写 apexdata 模块 SP（加 `block_msg_center=true` 并递增
-    `conf_gen`），回滚副本在交接目录 `tmp/tamer_config.dev.xml`。
+    `conf_gen`），回滚副本在项目 `tmp/tamer_config.dev.xml`。
   * 未触发项与 v1.4.13 同因：运营弹窗/桌面卡片/顶部横幅/更新提醒需服务端下发；
     通知总闸键在设备 SP 中未启用（默认关），故无日志、非钩子失效。
   Verified on a real device (LDY-AN00, market 16.1.13.301): tab stripping, personalized-ads
